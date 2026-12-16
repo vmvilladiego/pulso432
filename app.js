@@ -140,3 +140,16 @@ $('flor').innerHTML=pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${R}"/>`).j
 const F=[['🌑','Luna nueva','sembrar una intención'],['🌒','Creciente','dar el primer paso'],['🌓','Cuarto creciente','decidir'],['🌔','Gibosa creciente','perfeccionar'],['🌕','Luna llena','reconocer lo logrado'],['🌖','Gibosa menguante','compartir y agradecer'],['🌗','Cuarto menguante','soltar'],['🌘','Menguante','descansar']][i];
 const M={1:'Yo inicio con claridad.',2:'Escucho antes de responder.',3:'Mi palabra crea.',4:'Construyo paso a paso.',5:'Me abro al cambio.',6:'Cuido y me dejo cuidar.',7:'En el silencio comprendo.',8:'Actúo con justicia y medida.',9:'Suelto lo que ya cumplió su ciclo.',11:'Confío y también verifico.',22:'Mi visión toma forma.',33:'Sirvo con alegría.'};
 $('luna').textContent=F[0];$('orac').textContent=`${F[1]}: momento simbólico para ${F[2]}. Vibración ${dayNum()}.`;$('mantra').textContent='“'+M[dayNum()]+'”'})();
+
+// Regente y frecuencia simbólica
+const REG={1:['Sol',396,'iniciar sin temor'],2:['Luna',417,'escuchar y suavizar'],3:['Júpiter',528,'expresarte'],4:['Urano',432,'ordenar y enraizar'],5:['Mercurio',741,'comunicar el cambio'],6:['Venus',639,'armonizar vínculos'],7:['Neptuno',852,'mirar hacia dentro'],8:['Saturno',432,'enfocar con disciplina'],9:['Marte',963,'cerrar ciclos'],11:['Luna (maestro 11)',852,'afinar la intuición'],22:['Urano (maestro 22)',432,'construir'],33:['Venus (maestro 33)',528,'servir']};
+let tono=null;
+function personalNum(){const b=$('birth').value;if(!b)return null;const [,m,d]=b.split('-'),t=new Date();return reduce(digits(m+d+t.getFullYear())+digits(t.getMonth()+1)+digits(t.getDate()))}
+function renderReg(){const n=dayNum(),p=personalNum(),[pl]=REG[n],[,hz,fin]=REG[p??n];
+ $('reg').textContent=`Número ${n} · regente: ${pl}`;$('freq').textContent=hz+' Hz';$('freq').dataset.hz=hz;
+ $('freqTxt').textContent=`Para ${fin}. ${p?'Según tu día personal '+p+'.':'Agrega tu fecha de nacimiento para personalizarla.'}`}
+function parar(){if(tono){clearTimeout(tono.t);tono.c.close();tono=null}$('sint').textContent='Sintonizar 3 minutos'}
+$('sint').onclick=async()=>{if(tono)return parar();const c=new AudioContext();tono={c};await c.resume();const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+ o.frequency.value=+$('freq').dataset.hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+4);g.gain.setValueAtTime(.06,t+176);g.gain.linearRampToValueAtTime(0,t+180);
+ o.connect(g).connect(c.destination);o.start();o.stop(t+180);tono.t=setTimeout(parar,180000);$('sint').textContent='Detener'};
+$('birth').addEventListener('change',renderReg);renderReg();setInterval(renderReg,6e4);
