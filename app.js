@@ -1,0 +1,142 @@
+const $=id=>document.getElementById(id);
+const KEY='pulso432';
+let store=[];try{store=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){alert('No se pudo guardar')}};
+let kpNow=null;
+
+// Numerología
+const digits=s=>[...String(s)].reduce((a,c)=>a+(/\d/.test(c)?+c:0),0);
+function reduce(n){while(n>9&&![11,22,33].includes(n))n=digits(n);return n}
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dayNum=()=>reduce(digits(ymd(new Date())));
+const MEAN={1:'Inicios, decisión, liderazgo.',2:'Cooperación, escucha, paciencia.',3:'Expresión y creatividad.',4:'Orden, estructura, trabajo.',5:'Cambio y movimiento.',6:'Cuidado y responsabilidad.',7:'Análisis e introspección.',8:'Gestión, resultados.',9:'Cierre y servicio.',11:'Intuición e inspiración.',22:'Construcción a gran escala.',33:'Enseñanza y servicio.'};
+function renderNum(){const n=dayNum();$('num').textContent=n;$('numTxt').textContent=MEAN[n];
+ let b='';try{b=localStorage.getItem(KEY+'b')||''}catch(e){}$('birth').value=b;
+ if(b){const [,m,d]=b.split('-');const p=reduce(digits(m+d+new Date().getFullYear())+digits(new Date().getMonth()+1)+digits(new Date().getDate()));$('pers').textContent=`Día personal: ${p}. ${MEAN[p]}`}}
+$('birth').onchange=e=>{try{localStorage.setItem(KEY+'b',e.target.value)}catch(x){}renderNum()};
+
+// Gráficos
+function draw(c,vals,max){const w=c.width=c.clientWidth*2,h=c.height=240,x=c.getContext('2d');const bw=w/vals.length;x.fillStyle='#5b7cfa';vals.forEach((v,i)=>{const bh=Math.max(1,Math.min(1,v/max)*h);x.fillRect(i*bw,h-bh,Math.max(1,bw-1),bh)})}
+
+// NOAA
+async function loadKp(){try{
+ const j=await (await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json',{cache:'no-store'})).json();
+ const rows=j.map(r=>Array.isArray(r)?{time_tag:r[0],Kp:+r[1]}:{time_tag:r.time_tag,Kp:+r.Kp}).filter(r=>isFinite(r.Kp));
+ const last=rows[rows.length-1];kpNow=last.Kp;$('kp').textContent=last.Kp.toFixed(1);
+ const t=new Date(last.time_tag.replace(' ','T')+'Z');
+ $('kpTxt').textContent=`${kpNow>=5?'Tormenta geomagnética':kpNow>=4?'Activo':'Tranquilo'} · dato de ${t.toLocaleString('es-CO')}`;
+ draw($('kpC'),rows.slice(-24).map(r=>r.Kp),9);
+}catch(e){kpNow=null;$('kp').textContent='–';$('kpTxt').textContent='Sin conexión con NOAA'}}
+
+// Captura
+let busy=false;
+async function capture(){
+ if(busy)return;busy=true;$('cap').disabled=true;
+ let ctx,stream,lock,onMotion;const acc=[];
+ try{
+  if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){try{await DeviceMotionEvent.requestPermission()}catch(e){}}
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+  ctx=new AudioContext();await ctx.resume();
+  const an=ctx.createAnalyser();an.fftSize=32768;an.smoothingTimeConstant=0.5;ctx.createMediaStreamSource(stream).connect(an);
+  onMotion=e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null)acc.push({t:performance.now(),v:Math.hypot(a.x,a.y,a.z)})};
+  addEventListener('devicemotion',onMotion);
+  const f=new Float32Array(an.frequencyBinCount),res=ctx.sampleRate/an.fftSize,peaks=[],levels=[];
+  const wave=new Float32Array(an.fftSize);
+  for(let s=0;s<60;s++){
+   await new Promise(r=>setTimeout(r,500));
+   an.getFloatFrequencyData(f);an.getFloatTimeDomainData(wave);
+   levels.push(20*Math.log10(Math.sqrt(wave.reduce((a,v)=>a+v*v,0)/wave.length)+1e-9));
+   const lo=Math.ceil(60/res),hi=Math.floor(2000/res);let k=lo,sum=0;
+   for(let i=lo;i<=hi;i++){if(f[i]>f[k])k=i;sum+=Math.max(f[i],-140)}
+   if(f[k]-sum/(hi-lo+1)>30&&f[k]>-70){const a=f[k-1],b=f[k],c=f[k+1],p=.5*(a-c)/(a-2*b+c);const hz=(k+p)*res;peaks.push(hz);$('hz').textContent=hz.toFixed(1)+' Hz'}
+   draw($('spec'),Array.from({length:80},(_,i)=>Math.max(0,f[Math.floor(lo+i*(hi-lo)/80)]+110)),90);
+   $('capSt').textContent=`Capturando… ${30-Math.floor((s+1)/2)} s`;
+  }
+  const med=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:null};
+  const hz=peaks.length>=10?med(peaks):null;
+  // Ajuste de afinación: desviación respecto a la escala de 440 en cents
+  let tuning='sin tono estable';
+  if(peaks.length>=10){
+   const fit=ref=>peaks.filter(p=>{const c=1200*Math.log2(p/ref);return Math.abs(c-100*Math.round(c/100))<10}).length/peaks.length;
+   const a=fit(440),b=fit(432);tuning=a>.6&&a>b?'compatible con 440':b>.6&&b>a?'compatible con 432':'indeterminada';
+  }
+  let rms=null,vhz=null;
+  if(acc.length>100){
+   const m=acc.reduce((s,p)=>s+p.v,0)/acc.length;
+   rms=Math.sqrt(acc.reduce((s,p)=>s+(p.v-m)**2,0)/acc.length);
+   let cross=0;for(let i=1;i<acc.length;i++)if((acc[i-1].v-m)*(acc[i].v-m)<0)cross++;
+   vhz=cross/2/((acc[acc.length-1].t-acc[0].t)/1000);
+  }
+  $('hz').textContent=hz?hz.toFixed(1)+' Hz':'–';$('tune').textContent='Afinación: '+tuning;
+  $('rms').textContent=rms!=null?rms.toFixed(3)+' m/s²':'No disponible';
+  $('vf').textContent=vhz!=null?`Variación RMS · cruces ≈ ${vhz.toFixed(1)} Hz (incluye ruido del sensor)`:'El navegador no entregó datos';
+  store.push({type:'captura',ts:new Date().toISOString(),num:dayNum(),kp:kpNow,hz:hz&&+hz.toFixed(2),tuning,db:+med(levels).toFixed(1),rms:rms&&+rms.toFixed(4),vhz:vhz&&+vhz.toFixed(2),calm:+$('calm').value});
+  persist();renderData();$('capSt').textContent='Guardado';
+ }catch(e){$('capSt').textContent='No se pudo capturar: '+e.message+'. Requiere HTTPS y permiso de micrófono.'}
+ finally{removeEventListener('devicemotion',onMotion);stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();lock&&lock.release();busy=false;$('cap').disabled=false}
+}
+$('cap').onclick=capture;
+
+// Prueba ciega
+let pending=null;
+$('play').onclick=async()=>{
+ $('play').disabled=true;$('rev').textContent='';$('post').hidden=true;
+ const hz=crypto.getRandomValues(new Uint8Array(1))[0]&1?432:440,before=+$('before').value;
+ const ctx=new AudioContext();await ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime,D=120;
+ o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+3);g.gain.setValueAtTime(.08,t+D-3);g.gain.linearRampToValueAtTime(0,t+D);
+ o.connect(g).connect(ctx.destination);o.start();o.stop(t+D);
+ const end=Date.now()+D*1000;const iv=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));$('timer').textContent=s+' s';if(!s){clearInterval(iv);ctx.close();$('timer').textContent='';pending={hz,before};$('post').hidden=false}},500);
+};
+$('saveT').onclick=()=>{if(!pending)return;const after=+$('after').value;
+ store.push({type:'prueba',ts:new Date().toISOString(),num:dayNum(),kp:kpNow,hz:pending.hz,before:pending.before,calm:after,delta:after-pending.before});
+ persist();$('rev').textContent=`Escuchaste ${pending.hz} Hz. Cambio de calma: ${after-pending.before}`;pending=null;$('post').hidden=true;$('play').disabled=false;renderData()};
+
+// Analítica
+const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+function pearson(p){if(p.length<10)return null;const mx=avg(p.map(q=>q[0])),my=avg(p.map(q=>q[1]));let a=0,b=0,c=0;for(const[x,y]of p){a+=(x-mx)*(y-my);b+=(x-mx)**2;c+=(y-my)**2}return b&&c?a/Math.sqrt(b*c):null}
+const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x??'–'}</td>`).join('')}</tr>`).join('')}</table>`;
+function group(list,key,val){const g={};list.forEach(r=>(g[key(r)]??=[]).push(val(r)));return Object.entries(g).map(([k,v])=>[k,v.length,avg(v).toFixed(2)])}
+function renderData(){
+ const cap=store.filter(r=>r.type==='captura'),tst=store.filter(r=>r.type==='prueba');
+ const corr=[['Kp','kp'],['Vibración','rms'],['Nivel sonoro','db']].map(([n,k])=>{const p=cap.filter(r=>r[k]!=null).map(r=>[r[k],r.calm]);const r=pearson(p);return[n,p.length,r==null?null:r.toFixed(2)]});
+ $('ana').innerHTML=`<p>Prueba ciega: cambio promedio de calma</p>${table(['Hz','n','Δ calma'],group(tst,r=>r.hz,r=>r.delta))}
+ <p>Calma por número del día</p>${table(['Número','n','Calma'],group(cap,r=>r.num,r=>r.calm))}
+ <p>Calma por hora</p>${table(['Hora','n','Calma'],group(cap,r=>new Date(r.ts).getHours(),r=>r.calm))}
+ <p>Correlación con tu calma (mínimo 10 capturas)</p>${table(['Variable','n','r'],corr)}
+ <p class="mut">Con menos de 30 datos por grupo, trata las diferencias como ruido. Correlación no implica causa.</p>`;
+ $('hist').innerHTML=table(['Fecha','Tipo','Hz','Núm','Calma'],store.slice(-30).reverse().map(r=>[new Date(r.ts).toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'}),r.type,r.hz,r.num,r.calm]));
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('csv').onclick=()=>{const c=['ts','type','num','kp','hz','tuning','db','rms','vhz','before','calm','delta','area','nota'];download('pulso432.csv',[c.join(','),...store.map(r=>c.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n'),'text/csv')};
+$('wipe').onclick=()=>{if(confirm('¿Borrar todo el historial?')){store=[];persist();renderData()}};
+$('ics').onclick=()=>{const d=ymd(new Date()).replace(/-/g,'');
+ const ev=['060000','120000','180000','210000'].map(h=>`BEGIN:VEVENT\r\nUID:pulso-${h}@pulso432\r\nDTSTAMP:${d}T000000Z\r\nDTSTART:${d}T${h}\r\nDURATION:PT5M\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medir en Pulso 432\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medir\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nEND:VEVENT`).join('\r\n');
+ download('pulso432.ics',`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//pulso432//ES\r\n${ev}\r\nEND:VCALENDAR\r\n`,'text/calendar')};
+
+for(const[r,o]of[['calm','cv'],['before','bv'],['after','av']])$(r).oninput=e=>$(o).textContent=e.target.value;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t==='hoy')loadKp()});
+const AREAS={
+ 'Salud':'Anota cómo dormiste y si hay un síntoma que se repite. Si lo hay, tu acción es pedir cita médica.',
+ 'Dinero':'Registra los gastos de hoy y elige uno para reducir o una cuenta para poner al día.',
+ 'Emociones':'Nombra la emoción, qué la disparó y con quién puedes hablarla.',
+ 'Relaciones':'Escribe o llama a una persona. Pregunta cómo está y escucha.',
+ 'Espíritu':'Diez minutos de silencio, oración o contemplación, según tu creencia. Anota tres gratitudes.',
+ 'Suerte':'Abre una oportunidad: contacta a alguien nuevo, cambia una rutina o haz la propuesta que has aplazado.'};
+let area='';
+for(const a in AREAS){const b=document.createElement('button');b.className='sec';b.textContent=a;b.onclick=()=>{area=a;$('pr').hidden=false;$('prT').textContent=a;$('prX').textContent=AREAS[a];$('prS').textContent=''};$('areas').append(b)}
+$('guardaP').onclick=()=>{const n=$('nota').value.trim();if(!n)return;store.push({type:'práctica',ts:new Date().toISOString(),num:dayNum(),kp:kpNow,area,nota:n});persist();$('nota').value='';$('prS').textContent='Guardado';renderData()};
+$('resp').onclick=()=>{$('resp').disabled=true;let s=0;const step=()=>{if(s>=180){clearInterval(iv);$('br').textContent='Listo';$('resp').disabled=false;return}
+ const p=s%10;$('br').textContent=p<4?'Inhala':'Exhala';if(p===0||p===4)navigator.vibrate&&navigator.vibrate(120);s++};step();const iv=setInterval(step,1000)};
+renderNum();renderData();loadKp();setInterval(()=>{loadKp();renderNum()},15*60*1000);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// Flor de la vida
+(()=>{const R=30,pts=[];for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(Math.abs(a+b)<=2)pts.push([R*(a+b/2),R*b*Math.sqrt(3)/2]);
+$('flor').innerHTML=pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${R}"/>`).join('')+'<circle r="92"/><circle r="97"/>'})();
+// Luna (fase media aproximada) y oráculo
+(()=>{const P=29.530588853,age=(((Date.now()-Date.UTC(2000,0,6,18,14))/864e5)%P+P)%P,i=Math.floor(age/P*8+.5)%8;
+const F=[['🌑','Luna nueva','sembrar una intención'],['🌒','Creciente','dar el primer paso'],['🌓','Cuarto creciente','decidir'],['🌔','Gibosa creciente','perfeccionar'],['🌕','Luna llena','reconocer lo logrado'],['🌖','Gibosa menguante','compartir y agradecer'],['🌗','Cuarto menguante','soltar'],['🌘','Menguante','descansar']][i];
+const M={1:'Yo inicio con claridad.',2:'Escucho antes de responder.',3:'Mi palabra crea.',4:'Construyo paso a paso.',5:'Me abro al cambio.',6:'Cuido y me dejo cuidar.',7:'En el silencio comprendo.',8:'Actúo con justicia y medida.',9:'Suelto lo que ya cumplió su ciclo.',11:'Confío y también verifico.',22:'Mi visión toma forma.',33:'Sirvo con alegría.'};
+$('luna').textContent=F[0];$('orac').textContent=`${F[1]}: momento simbólico para ${F[2]}. Vibración ${dayNum()}.`;$('mantra').textContent='“'+M[dayNum()]+'”'})();

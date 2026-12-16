@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pulso 432</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#160f30"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1424;color:#e9ecf5;font:16px system-ui,sans-serif;padding:14px 14px calc(80px + env(safe-area-inset-bottom));max-width:640px;margin:auto}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 8px;color:#9fb4ff}
+.card{background:#18213a;border-radius:14px;padding:14px;margin-bottom:12px}
+.big{font-size:40px;font-weight:700}.mut{color:#97a1bd;font-size:13px}
+button{background:#5b7cfa;color:#fff;border:0;border-radius:10px;padding:12px;font-size:15px;width:100%;margin-top:8px}
+button.sec{background:#2b375c}button:disabled{opacity:.5}
+input[type=range]{width:100%}input[type=date]{width:100%;padding:10px;border-radius:8px;border:0}
+canvas{width:100%;height:120px}table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:4px;border-bottom:1px solid #2b375c;text-align:right}td:first-child,th:first-child{text-align:left}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#131a2f;padding-bottom:env(safe-area-inset-bottom)}
+nav button{margin:0;border-radius:0;background:none;color:#97a1bd;font-size:13px}nav button.on{color:#fff;font-weight:700}
+section{display:none}section.on{display:block}
+body{background:radial-gradient(circle at 50% -10%,#3b2a6e 0,#160f30 45%,#07060f 100%) fixed}
+h1{text-align:center;font-family:Georgia,serif;letter-spacing:4px;color:#f3d98b}
+h2{font-family:Georgia,serif;color:#f3d98b;letter-spacing:1px}
+.card{background:rgba(38,27,76,.72);border:1px solid rgba(243,217,139,.28);box-shadow:0 0 24px rgba(140,100,255,.18)}
+button{background:linear-gradient(135deg,#7b4dff,#b0479a)}button.sec{background:#33265f}
+nav{background:#0d0a1d}nav button{background:none}nav button.on{color:#f3d98b}
+#flor{display:block;width:170px;margin:0 auto 10px;animation:giro 90s linear infinite}
+@keyframes giro{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#flor{animation:none}}
+</style></head><body>
+<h1>✦ PULSO 432 ✦</h1>
+<svg id="flor" viewBox="-100 -100 200 200" fill="none" stroke="#f3d98b" stroke-width=".8" aria-hidden="true"></svg>
+
+<section id="hoy" class="on">
+ <div class="card"><h2>Oráculo del día</h2><div class="big" id="luna"></div><div id="orac"></div><p><i id="mantra"></i></p><div class="mut">Símbolos para meditar, no predicciones.</div></div>
+ <div class="card"><h2>Numerología del día</h2><div class="big" id="num"></div><div id="numTxt"></div>
+  <div class="mut">Lectura simbólica y reflexiva. No predice hechos.</div>
+  <p class="mut">Fecha de nacimiento (opcional, para tu día personal)</p><input type="date" id="birth"><div id="pers"></div></div>
+ <div class="card"><h2>Actividad geomagnética (NOAA, índice Kp)</h2><div class="big" id="kp">–</div><div class="mut" id="kpTxt">Consultando…</div><canvas id="kpC"></canvas></div>
+ <div class="card"><h2>Ventanas de medición</h2><div class="mut">Amanecer, mediodía, atardecer y noche. Son horas fijas para comparar datos, no momentos de sensibilidad demostrada. La app debe estar abierta.</div>
+  <button class="sec" id="ics">Agregar recordatorios al calendario</button></div>
+</section>
+
+<section id="medir">
+ <div class="card"><h2>Captura de 30 segundos</h2>
+  <div class="mut">Deja el móvil quieto sobre una superficie firme.</div>
+  <p>Cómo te sientes (1 tenso, 10 en calma): <b id="cv">5</b></p><input type="range" id="calm" min="1" max="10" value="5">
+  <button id="cap">Escuchar y sentir</button><div class="mut" id="capSt"></div></div>
+ <div class="card"><h2>Sonido</h2><div class="big" id="hz">–</div><div id="tune" class="mut">Sin datos</div><canvas id="spec"></canvas></div>
+ <div class="card"><h2>Vibración física</h2><div class="big" id="rms">–</div><div class="mut" id="vf">Acelerómetro</div></div>
+</section>
+
+<section id="test">
+ <div class="card"><h2>Prueba ciega 432 vs 440</h2>
+  <div class="mut">Escuchas 2 minutos un tono al azar sin saber cuál. Volumen bajo, con audífonos, nunca conduciendo.</div>
+  <p>Calma antes: <b id="bv">5</b></p><input type="range" id="before" min="1" max="10" value="5">
+  <button id="play">Iniciar sesión</button><div id="timer" class="big"></div>
+  <div id="post" hidden><p>Calma después: <b id="av">5</b></p><input type="range" id="after" min="1" max="10" value="5"><button id="saveT">Guardar y revelar</button></div>
+  <div id="rev"></div></div>
+</section>
+
+<section id="practicar">
+ <div class="card"><h2>Práctica guiada</h2><div class="mut">Acompaña tu bienestar. No diagnostica, no cura ni reemplaza a un médico, psicólogo o asesor financiero.</div>
+  <p>¿Qué pesa hoy?</p><div id="areas"></div></div>
+ <div class="card" id="pr" hidden><h2 id="prT"></h2><p id="prX"></p><textarea id="nota" rows="3" style="width:100%;border-radius:8px" placeholder="Mi acción concreta para hoy"></textarea>
+  <button id="guardaP">Guardar acción</button><div class="mut" id="prS"></div></div>
+ <div class="card"><h2>Respiración (3 min)</h2><div class="mut">A tu ritmo cómodo; detente si te mareas.</div><div class="big" id="br"></div><button id="resp">Empezar</button></div>
+</section>
+<section id="datos">
+ <div class="card"><h2>Analítica</h2><div id="ana"></div></div>
+ <div class="card"><h2>Historial</h2><div id="hist"></div><button class="sec" id="csv">Exportar CSV</button><button class="sec" id="wipe">Borrar historial</button></div>
+</section>
+
+<nav><button data-t="hoy" class="on">Hoy</button><button data-t="medir">Medir</button><button data-t="test">Prueba</button><button data-t="practicar">Practicar</button><button data-t="datos">Datos</button></nav>
+<script src="app.js"></script></body></html>
