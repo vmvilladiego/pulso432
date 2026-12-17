@@ -27,11 +27,22 @@ nav{background:#0d0a1d}nav button{background:none}nav button.on{color:#f3d98b}
 .naipe small{font:15px Georgia,serif;color:#f3d98b;margin-top:12px}.naipe.gira{transform:rotateY(90deg)}
 section.on{animation:entra .35s ease}@keyframes entra{from{opacity:0;transform:translateY(8px)}}
 nav button{font-size:11px;padding:12px 2px}
+#perfil input:not([type=checkbox]),#perfil select{width:100%;padding:10px;border-radius:8px;border:0;margin-bottom:8px}
 </style></head><body>
 <h1>✦ PULSO 432 ✦</h1>
 <svg id="flor" viewBox="-100 -100 200 200" fill="none" stroke="#f3d98b" stroke-width=".8" aria-hidden="true"></svg>
 
 <section id="hoy" class="on">
+ <details class="card" id="perfil"><summary><b>Mi perfil (opcional)</b></summary>
+  <p class="mut">Se guarda solo en este móvil. Sirve para adaptar el contenido; no cambia lo que vaya a pasarte.</p>
+  <input id="pNom" placeholder="Nombre completo">
+  <select id="pSexo"><option value="">Sexo (para el saludo)</option><option value="F">Mujer</option><option value="M">Hombre</option><option value="N">Prefiero no decir</option></select>
+  <select id="pFe"><option value="">Tradición o creencia</option><option value="cri">Cristiana</option><option value="jud">Judía</option><option value="otra">Otra religión</option><option value="esp">Espiritual sin religión</option><option value="no">Ninguna</option></select>
+  <select id="pInt"><option value="">Qué quiero trabajar</option><option>Salud</option><option>Dinero</option><option>Emociones</option><option>Relaciones</option><option>Espíritu</option><option>Suerte</option></select>
+  <label><input type="checkbox" id="pSin"> Ocultar tarot y runas</label><br>
+  <label><input type="checkbox" id="pOk"> Autorizo guardar estos datos en este móvil, incluida mi creencia</label>
+  <button id="pSave">Guardar perfil</button><button class="sec" id="pDel">Borrar perfil</button><div class="mut" id="pSt"></div></details>
+ <div class="card"><h2 id="saludo">Tu lectura</h2><div id="lectura"></div></div>
  <div class="card"><h2>Regente y sintonía del día</h2><div id="reg"></div><div class="big" id="freq"></div><div id="freqTxt"></div>
   <button id="sint">Sintonizar 3 minutos</button>
   <div class="mut">Correspondencia simbólica para meditar. No mide tu conexión con el universo ni tiene efecto curativo demostrado. Volumen bajo; nunca al conducir.</div></div>

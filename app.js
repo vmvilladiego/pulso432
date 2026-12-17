@@ -178,3 +178,20 @@ const hoy=(new Date()).getDay(),a=A[hoy];
 $('angel').textContent=`Arcángel ${a[0]}: ${a[1]}. ${a[2]}`;
 const N={'111':'Atiende el pensamiento que más repites.','222':'Paciencia y equilibrio.','333':'Expresa tu talento.','444':'Apóyate en tus bases.','555':'Se vale cambiar.','666':'Equilibra lo material y lo espiritual.','777':'Reflexiona y aprende.','888':'Administra bien lo que recibes.','999':'Cierra lo pendiente.','1111':'Define una intención.'};
 $('na').add(new Option('Elige un número',''));for(const k in N)$('na').add(new Option(k,k));$('na').onchange=e=>$('naTxt').textContent=N[e.target.value]||''})();
+
+// Perfil local y personalización
+(()=>{const K=KEY+'p';const get=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
+const num=s=>{const t=s.normalize('NFD').replace(/[^a-zA-Z]/g,'').toLowerCase();return t?reduce([...t].reduce((a,c)=>a+(c.charCodeAt(0)-97)%9+1,0)):null};
+const card=t=>[...document.querySelectorAll('#oraculos .card')].find(c=>c.querySelector('h2')?.textContent.startsWith(t));
+function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo||'';$('pFe').value=p.fe||'';$('pInt').value=p.int||'';$('pSin').checked=!!p.sin;$('pOk').checked=!!p.ok;
+ const show=(t,v)=>{const c=card(t);if(c)c.hidden=!v};const biblia=!p.fe||p.fe==='cri'||p.fe==='esp';
+ show('Palabra',biblia);show('Ángel',biblia||p.fe==='otra');show('Tarot',!p.sin);show('Runa',!p.sin);
+ $('saludo').textContent=p.nom?`${p.sexo==='F'?'Bienvenida':p.sexo==='M'?'Bienvenido':'Hola'}, ${p.nom.split(' ')[0]}`:'Tu lectura';
+ const b=$('birth').value,l=[];if(b)l.push(`Camino de vida: ${reduce(digits(b))}. ${MEAN[reduce(digits(b))]}`);
+ if(p.nom&&num(p.nom))l.push(`Número de tu nombre: ${num(p.nom)}. ${MEAN[num(p.nom)]}`);
+ if(p.int)l.push(`Tu intención: ${p.int}. Elige hoy una acción en Practicar.`);
+ $('lectura').textContent=l.length?l.join(' '):'Completa tu perfil y tu fecha de nacimiento para verla.'}
+$('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la autorización para guardar.';return}
+ try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,sin:$('pSin').checked,ok:true}));$('pSt').textContent='Guardado';apply()}catch(e){$('pSt').textContent='No se pudo guardar'}};
+$('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();$('pSt').textContent='Perfil borrado'};
+$('birth').addEventListener('change',apply);apply()})();
