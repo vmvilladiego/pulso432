@@ -39,6 +39,7 @@ async function view(){
   <select id="cN" ${inp}><option value="">Nacionalidad (opcional, estadísticas)</option><option value="CO">Colombia</option><option value="MX">México</option><option value="PE">Perú</option><option value="EC">Ecuador</option><option value="VE">Venezuela</option><option value="AR">Argentina</option><option value="CL">Chile</option><option value="ES">España</option><option value="US">Estados Unidos</option><option value="ZZ">Otra</option></select>
   <div class="mut">🔒 Tus datos personales no se publican, venden ni comparten con otros usuarios. <a href="privacidad.html" style="color:#f3d98b">Ver cláusula y excepciones</a></div>
   <button class="sec" id="cReg">Crear cuenta</button><div class="mut" id="cSt"></div></div>`;
+  try{const p=JSON.parse(localStorage.getItem(KEY+'p'))||{};$('cN').value=p.pais||'';$('cS').value=p.sexo||''}catch(e){}
   const enter=async(path,extra)=>{const j=await api(path,{email:$('cE').value.trim(),password:$('cP').value,...extra});setToken(j.token);await view()};
   $('cFg').onclick=run(async()=>{await api('forgot',{email:$('cE').value.trim()});msg('Si el correo está registrado, recibirás un código.')});
   $('cRs').onclick=run(async()=>{await api('reset',{email:$('cE').value.trim(),password:$('cP').value,code:$('cC').value});msg('Contraseña cambiada. Ya puedes ingresar.')});

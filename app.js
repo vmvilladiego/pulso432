@@ -183,7 +183,7 @@ $('na').add(new Option('Elige un número',''));for(const k in N)$('na').add(new 
 (()=>{const K=KEY+'p';const get=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
 const num=s=>{const t=s.normalize('NFD').replace(/[^a-zA-Z]/g,'').toLowerCase();return t?reduce([...t].reduce((a,c)=>a+(c.charCodeAt(0)-97)%9+1,0)):null};
 const card=t=>[...document.querySelectorAll('#oraculos .card')].find(c=>c.querySelector('h2')?.textContent.startsWith(t));
-function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo||'';$('pFe').value=p.fe||'';$('pInt').value=p.int||'';$('pSin').checked=!!p.sin;$('pOk').checked=!!p.ok;
+function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo||'';$('pFe').value=p.fe||'';$('pInt').value=p.int||'';$('pPais').value=p.pais||'CO';$('pSin').checked=!!p.sin;$('pOk').checked=!!p.ok;
  const show=(t,v)=>{const c=card(t);if(c)c.hidden=!v};const biblia=!p.fe||p.fe==='cri'||p.fe==='esp';
  show('Palabra',biblia);show('Ángel',biblia||p.fe==='otra');show('Tarot',!p.sin);show('Runa',!p.sin);
  $('saludo').textContent=p.nom?`${p.sexo==='F'?'Bienvenida':p.sexo==='M'?'Bienvenido':'Hola'}, ${p.nom.split(' ')[0]}`:'Tu lectura';
@@ -192,8 +192,8 @@ function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo
  if(p.int)l.push(`Tu intención: ${p.int}. Elige hoy una acción en Practicar.`);
  $('lectura').textContent=l.length?l.join(' '):'Completa tu perfil y tu fecha de nacimiento para verla.'}
 $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la autorización para guardar.';return}
- try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,sin:$('pSin').checked,ok:true}));$('pSt').textContent='Guardado';apply()}catch(e){$('pSt').textContent='No se pudo guardar'}};
-$('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();$('pSt').textContent='Perfil borrado'};
+ try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,pais:$('pPais').value,sin:$('pSin').checked,ok:true}));$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
+$('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b');localStorage.removeItem(KEY+'j');localStorage.removeItem(KEY+'m')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();document.dispatchEvent(new Event('perfil'));$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
 
 // Compartir: tarjeta del día sin datos personales
@@ -209,18 +209,6 @@ $('share').onclick=async()=>{let code='';try{code=localStorage.getItem(KEY+'code
  const file=imagen&&new File([imagen],'mi-vibracion.png',{type:'image/png'});
  try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],text});else if(navigator.share)await navigator.share({text});else location.href='https://wa.me/?text='+encodeURIComponent(text)}catch(e){}};
 
-// Números simbólicos del día. No cambian la probabilidad de ganar ningún sorteo.
-(()=>{const hash=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;return x};
-const SIG=[['Capricornio',19],['Acuario',18],['Piscis',20],['Aries',19],['Tauro',20],['Géminis',20],['Cáncer',22],['Leo',22],['Virgo',22],['Libra',22],['Escorpio',21],['Sagitario',21],['Capricornio',31]];
-const card=document.createElement('div');card.className='card';
-card.innerHTML='<h2>🔢 Mis números simbólicos</h2><div id="nums"></div><button>Generar</button><div class="mut">Juego simbólico: no predicen resultados ni mejoran tu suerte. Probabilidad de acertar en orden: 2 cifras 1 en 100; 3 cifras 1 en 1.000; 4 cifras 1 en 10.000. Solo adultos; no apuestes dinero que necesites.</div>';
-$('oraculos').prepend(card);
-card.querySelector('button').onclick=()=>{const hoy=ymd(new Date()),b=$('birth').value,out=$('nums');if(!b){out.textContent='Agrega tu fecha de nacimiento en la pestaña Hoy.';return}
- const [,m,d]=b.split('-').map(Number),signo=SIG[d>SIG[m-1][1]?m:m-1][0],P=29.530588853,fase=Math.floor(((((Date.now()-Date.UTC(2000,0,6,18,14))/864e5)%P+P)%P)/P*8+.5)%8;
- const lunas=['nueva','creciente','cuarto creciente','gibosa creciente','llena','gibosa menguante','cuarto menguante','menguante'],carta=hash(hoy+'t')%22,camino=reduce(digits(b));
- const semilla=[hoy,b,signo,dayNum(),camino,fase,carta].join('|');out.textContent='';
- for(const n of[2,3,4]){const p=document.createElement('div');p.className='big';p.textContent=String(hash(semilla+n)%10**n).padStart(n,'0');out.append(p)}
- const f=document.createElement('p');f.textContent=`Ingredientes: fecha, día ${dayNum()}, camino ${camino}, ${signo}, luna ${lunas[fase]} y arcano ${carta}.`;out.append(f)}})();
 
 // Palabra del día según el número (correspondencia propia de la app). Texto: Reina-Valera 1909.
 (()=>{const B={

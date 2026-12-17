@@ -17,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "noche.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "noche.js", "suerte.js", "resultados.json", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
@@ -42,6 +42,7 @@ orders = Table("orders", md, Column("ref", String(64), primary_key=True), Column
     Column("plan", String(10)), Column("cents", Integer), Column("status", String(20)), Column("created", Float))
 resets = Table("resets", md, Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
     Column("code", String(64)), Column("expires", Float), Column("tries", Integer))
+draws = Table("draws", md, Column("key", String(64), primary_key=True), Column("data", String(300)))
 md.create_all(engine)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 hits = defaultdict(deque)
@@ -400,6 +401,30 @@ def mark_paid(d: Paid, x_admin_token: str | None = Header(None)):
         n = c.execute(update(commissions).where(commissions.c.order_ref.in_(d.orders),
                       commissions.c.status == "DUE").values(status="PAID")).rowcount
     return {"marcados": n}
+
+class Draw(BaseModel):
+    pais: str = Field(pattern="^[A-Z]{2}$")
+    juego: str = Field(min_length=3, max_length=40)
+    fecha: str = Field(pattern=r"^\d{4}-\d\d-\d\d$")
+    nums: list[int] | None = Field(None, min_length=5, max_length=5)
+    sb: int | None = Field(None, ge=1, le=16)
+    numero: str | None = Field(None, pattern=r"^\d{4}$")
+
+@app.get("/api/results")
+def results():
+    with engine.connect() as c:
+        return [json.loads(d) for d, in c.execute(select(draws.c.data).order_by(draws.c.key.desc()).limit(200))]
+
+@app.post("/api/results")
+def add_result(d: Draw, x_admin_token: str | None = Header(None)):
+    require_admin(x_admin_token)
+    balls = d.nums is not None and d.sb is not None and len(set(d.nums)) == 5 and all(1 <= n <= 43 for n in d.nums)
+    if not balls and d.numero is None: raise HTTPException(422)
+    key, data = f"{d.fecha}|{d.pais}|{d.juego}", d.model_dump_json(exclude_none=True)
+    with engine.begin() as c:
+        c.execute(delete(draws).where(draws.c.key == key))
+        c.execute(insert(draws).values(key=key, data=data))
+    return {"ok": True}
 
 @app.get("/")
 def home(): return FileResponse(WEB / "index.html")
