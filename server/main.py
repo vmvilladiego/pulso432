@@ -17,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html", "terminos.html", "inicio.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
@@ -25,7 +25,8 @@ md = MetaData()
 users = Table("users", md, Column("id", Integer, primary_key=True), Column("email", String(254), unique=True),
     Column("pwd", String(200)), Column("created", Float), Column("accepted", Float), Column("research", Boolean),
     Column("sex", String(1)), Column("birth_year", Integer), Column("premium_until", Float, default=0),
-    Column("ref_code", String(8), unique=True), Column("referred_by", Integer))
+    Column("ref_code", String(8), unique=True), Column("referred_by", Integer),
+    Column("country", String(2)), Column("life_path", Integer), Column("birth_month", Integer))
 # Referidos de un solo nivel: solo sobre pagos reales de referidos directos
 TIERS = ((50, 20), (10, 15), (1, 10))  # (referidos que han pagado, % de comisión)
 HOLD_DAYS = int(env("REF_HOLD_DAYS", "30"))
@@ -104,6 +105,9 @@ class Register(Login):
     sex: str | None = Field(None, pattern="^[FMN]$")
     birth_year: int | None = Field(None, ge=1900, le=2015)
     ref: str | None = Field(None, max_length=8)
+    country: str | None = Field(None, pattern="^[A-Z]{2}$")
+    life_path: int | None = Field(None, ge=1, le=33)
+    birth_month: int | None = Field(None, ge=1, le=12)
 
 class Record(BaseModel):
     ts: str = Field(max_length=32, pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
@@ -140,7 +144,9 @@ def register(d: Register, req: Request):
     try:
         with engine.begin() as c:
             boss = c.execute(select(users.c.id).where(users.c.ref_code == d.ref.lower())).scalar() if d.ref else None
-            uid = c.execute(insert(users).values(ref_code=secrets.token_hex(4), referred_by=boss,email=d.email.lower(), pwd=hash_pwd(d.password), created=time.time(),
+            uid = c.execute(insert(users).values(ref_code=secrets.token_hex(4), referred_by=boss,
+                country=d.country if d.research else None, life_path=d.life_path if d.research else None,
+                birth_month=d.birth_month if d.research else None,email=d.email.lower(), pwd=hash_pwd(d.password), created=time.time(),
                 accepted=time.time(), research=d.research, sex=d.sex if d.research else None,
                 birth_year=d.birth_year if d.research else None, premium_until=0)).inserted_primary_key[0]
             return new_session(c, uid)
@@ -324,17 +330,21 @@ def research(x_admin_token: str | None = Header(None)):
     if not admin or not hmac.compare_digest((x_admin_token or "").encode(), admin.encode()): raise HTTPException(401)
     groups = defaultdict(lambda: defaultdict(list))
     with engine.connect() as c:
-        rows = c.execute(select(records.c.user_id, records.c.data, users.c.sex, users.c.birth_year)
+        rows = c.execute(select(records.c.user_id, records.c.data, users.c.sex, users.c.birth_year,
+                         users.c.country, users.c.life_path, users.c.birth_month)
                          .join(users).where(users.c.research.is_(True))).all()
-    for uid, data, sex, year in rows:
+    for uid, data, sex, year, country, path, month in rows:
         r = json.loads(data)
         if r["type"] != "captura" or r.get("calm") is None: continue
         hour = (datetime.fromisoformat(r["ts"].replace("Z", "+00:00")) - timedelta(hours=5)).hour
-        for dim, key in (("numero", r.get("num")), ("hora", hour), ("sexo", sex), ("decada", year and year // 10 * 10)):
-            if key is not None: groups[(dim, key)][uid].append(r["calm"])
-    return [{"dimension": d, "valor": k, "personas": len(p),
-             "calma": round(sum(sum(v) / len(v) for v in p.values()) / len(p), 2)}
-            for (d, k), p in groups.items() if len(p) >= MIN_GROUP]
+        for dim, key in (("numero_del_dia", r.get("num")), ("hora", hour), ("sexo", sex), ("decada", year and year // 10 * 10),
+                         ("pais", country), ("camino_de_vida", path), ("mes_nacimiento", month)):
+            if key is not None: groups[(dim, key)][uid].append((r["calm"], r.get("rms"), r.get("hz")))
+    def avg(people, i, nd):  # promedio por persona, luego del grupo
+        means = [sum(x) / len(x) for x in ([v[i] for v in rs if v[i] is not None] for rs in people.values()) if x]
+        return round(sum(means) / len(means), nd) if len(means) >= MIN_GROUP else None
+    return [{"dimension": d, "valor": k, "personas": len(p), "calma": avg(p, 0, 2), "vibracion": avg(p, 1, 4), "hz": avg(p, 2, 1)}
+            for (d, k), p in sorted(groups.items(), key=lambda g: (g[0][0], str(g[0][1]))) if len(p) >= MIN_GROUP]
 
 def require_admin(token):
     admin = env("ADMIN_TOKEN")

@@ -196,6 +196,15 @@ $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la aut
 $('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
 
-// Compartir
-$('share').onclick=async()=>{const url=new URL('inicio.html',location.href).href,text='Tu pausa diaria: numerología, oráculos y frecuencias.';
- if(navigator.share){try{await navigator.share({title:'Pulso 432',text,url})}catch(e){}}else location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url)};
+// Compartir: tarjeta del día sin datos personales
+function tarjeta(){const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,1350);
+ g.addColorStop(0,'#3b2a6e');g.addColorStop(1,'#07060f');x.fillStyle=g;x.fillRect(0,0,1080,1350);x.textAlign='center';
+ const t=(s,y,f,col)=>{x.font=f;x.fillStyle=col;x.fillText(s,540,y,1000)},n=dayNum();
+ t('✦ PULSO 432 ✦',150,'60px Georgia','#f3d98b');t('Mi vibración de hoy',300,'48px system-ui','#fff');t(String(n),730,'bold 400px Georgia','#f3d98b');
+ t('Regente: '+REG[n][0],880,'56px Georgia','#fff');t(MEAN[n],970,'40px system-ui','#cfd6ff');t('¿Cuál es la tuya?',1150,'56px Georgia','#f3d98b');t('Contenido de entretenimiento',1270,'30px system-ui','#97a1bd');
+ return new Promise(r=>c.toBlob(r,'image/png'))}
+let imagen=null;tarjeta().then(b=>imagen=b);
+$('share').onclick=async()=>{let code='';try{code=localStorage.getItem(KEY+'code')||''}catch(e){}
+ const url=new URL(code?'index.html?ref='+code:'inicio.html',location.href).href,text='Mi vibración de hoy en Pulso 432. ¿Cuál es la tuya?'+(code?' (Enlace de referido: recibo comisión si compras.)':'')+' '+url;
+ const file=imagen&&new File([imagen],'mi-vibracion.png',{type:'image/png'});
+ try{if(file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],text});else if(navigator.share)await navigator.share({text});else location.href='https://wa.me/?text='+encodeURIComponent(text)}catch(e){}};

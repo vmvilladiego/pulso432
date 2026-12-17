@@ -3,7 +3,7 @@ WORKDIR /srv
 COPY server/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server/main.py .
-COPY index.html app.js cloud.js sw.js manifest.json icon.png privacidad.html terminos.html inicio.html web/
+COPY index.html app.js cloud.js sw.js manifest.json icon.png privacidad.html terminos.html inicio.html tendencias.html tendencias.js web/
 ENV WEB_DIR=/srv/web
 USER nobody
 CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000","--proxy-headers","--forwarded-allow-ips","*"]
