@@ -55,7 +55,7 @@ def throttle(key, n, secs=300):
 
 def limit(req: Request): throttle("ip:" + req.client.host, 20)
 
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
        "connect-src 'self' https://services.swpc.noaa.gov; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'none'")
 HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
@@ -403,6 +403,12 @@ def mark_paid(d: Paid, x_admin_token: str | None = Header(None)):
 
 @app.get("/")
 def home(): return FileResponse(WEB / "index.html")
+
+@app.get("/vendor/hands/{name}")
+def vendor(name: str):
+    folder = WEB / "vendor" / "hands"
+    if not folder.is_dir() or name not in {p.name for p in folder.iterdir()}: raise HTTPException(404)
+    return FileResponse(folder / name, media_type="application/wasm" if name.endswith(".wasm") else None)
 
 @app.get("/{name}")
 def static(name: str):
