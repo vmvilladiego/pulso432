@@ -1,0 +1,234 @@
+import hashlib, hmac, json, os, secrets, time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import (Boolean, Column, Float, ForeignKey, Integer, MetaData, String, Table,
+                        UniqueConstraint, create_engine, delete, insert, select, update)
+from sqlalchemy.exc import IntegrityError
+
+env = os.environ.get
+TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
+PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
+         "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
+WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html"}
+MIN_GROUP = 10
+
+engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
+md = MetaData()
+users = Table("users", md, Column("id", Integer, primary_key=True), Column("email", String(254), unique=True),
+    Column("pwd", String(200)), Column("created", Float), Column("accepted", Float), Column("research", Boolean),
+    Column("sex", String(1)), Column("birth_year", Integer), Column("premium_until", Float, default=0))
+sessions = Table("sessions", md, Column("token", String(64), primary_key=True),
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE")), Column("expires", Float))
+records = Table("records", md, Column("id", Integer, primary_key=True),
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE")), Column("ts", String(32)), Column("data", String(2000)),
+    UniqueConstraint("user_id", "ts"))
+orders = Table("orders", md, Column("ref", String(64), primary_key=True), Column("user_id", Integer),
+    Column("plan", String(10)), Column("cents", Integer), Column("status", String(20)), Column("created", Float))
+md.create_all(engine)
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+hits = defaultdict(deque)
+
+def limit(req: Request):
+    q, now = hits[req.client.host], time.time()
+    while q and q[0] < now - 300: q.popleft()
+    if len(q) >= 20: raise HTTPException(429, "Demasiados intentos, espera unos minutos")
+    q.append(now)
+
+def hash_pwd(p, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    return salt.hex() + ":" + hashlib.scrypt(p.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
+
+def current(auth):
+    token = (auth or "").removeprefix("Bearer ")
+    with engine.connect() as c:
+        u = c.execute(select(users).join(sessions).where(sessions.c.token == sha(token),
+                      sessions.c.expires > time.time())).mappings().first()
+    if not u: raise HTTPException(401, "Inicia sesión")
+    return u
+
+def premium(u): return TRIAL_OPEN or (u["premium_until"] or 0) > time.time()
+
+def new_session(c, uid):
+    token = secrets.token_urlsafe(32)
+    c.execute(insert(sessions).values(token=sha(token), user_id=uid, expires=time.time() + 30 * 86400))
+    return {"token": token}
+
+class Login(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+class Register(Login):
+    accept: bool
+    adult: bool
+    research: bool = False
+    sex: str | None = Field(None, pattern="^[FMN]$")
+    birth_year: int | None = Field(None, ge=1900, le=2015)
+
+class Record(BaseModel):
+    ts: str = Field(max_length=32)
+    type: str = Field(pattern="^(captura|prueba)$")
+    num: int | None = None
+    kp: float | None = None
+    hz: float | None = None
+    db: float | None = None
+    rms: float | None = None
+    vhz: float | None = None
+    calm: int | None = Field(None, ge=1, le=10)
+    before: int | None = Field(None, ge=1, le=10)
+    delta: int | None = None
+    tuning: str | None = Field(None, max_length=40)
+
+class Batch(BaseModel):
+    records: list[Record] = Field(max_length=2000)
+
+class Consent(BaseModel):
+    research: bool
+
+class Checkout(BaseModel):
+    plan: str
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "trial": TRIAL_OPEN, "payments": bool(env("WOMPI_PUBLIC_KEY")),
+            "plans": {k: v[0] // 100 for k, v in PLANS.items()}}
+
+@app.post("/api/register")
+def register(d: Register, req: Request):
+    limit(req)
+    if not (d.accept and d.adult): raise HTTPException(400, "Debes ser mayor de edad y aceptar el tratamiento de datos")
+    try:
+        with engine.begin() as c:
+            uid = c.execute(insert(users).values(email=d.email.lower(), pwd=hash_pwd(d.password), created=time.time(),
+                accepted=time.time(), research=d.research, sex=d.sex if d.research else None,
+                birth_year=d.birth_year if d.research else None, premium_until=0)).inserted_primary_key[0]
+            return new_session(c, uid)
+    except IntegrityError:
+        raise HTTPException(409, "No se pudo registrar ese correo")
+
+@app.post("/api/login")
+def login(d: Login, req: Request):
+    limit(req)
+    with engine.begin() as c:
+        u = c.execute(select(users).where(users.c.email == d.email.lower())).mappings().first()
+        stored = u["pwd"] if u else hash_pwd("x" * 10)
+        if not hmac.compare_digest(hash_pwd(d.password, bytes.fromhex(stored.split(":")[0])), stored) or not u:
+            raise HTTPException(401, "Correo o contraseña incorrectos")
+        return new_session(c, u["id"])
+
+@app.get("/api/me")
+def me(authorization: str | None = Header(None)):
+    u = current(authorization)
+    return {"id": u["id"], "email": u["email"], "premium": premium(u), "research": u["research"],
+            "until": u["premium_until"]}
+
+@app.post("/api/logout")
+def logout(authorization: str | None = Header(None)):
+    with engine.begin() as c:
+        c.execute(delete(sessions).where(sessions.c.token == sha((authorization or "").removeprefix("Bearer "))))
+    return {"ok": True}
+
+@app.put("/api/consent")
+def consent(d: Consent, authorization: str | None = Header(None)):
+    u = current(authorization)
+    with engine.begin() as c:
+        c.execute(update(users).where(users.c.id == u["id"]).values(research=d.research))
+    return {"ok": True}
+
+@app.delete("/api/me")
+def erase(authorization: str | None = Header(None)):
+    u = current(authorization)
+    with engine.begin() as c:
+        for t in (records, sessions):
+            c.execute(delete(t).where(t.c.user_id == u["id"]))
+        c.execute(update(orders).where(orders.c.user_id == u["id"]).values(user_id=None))
+        c.execute(delete(users).where(users.c.id == u["id"]))
+    return {"ok": True}
+
+@app.post("/api/sync")
+def sync(b: Batch, authorization: str | None = Header(None)):
+    u = current(authorization)
+    if not premium(u): raise HTTPException(402, "Requiere plan premium")
+    with engine.begin() as c:
+        have = set(c.execute(select(records.c.ts).where(records.c.user_id == u["id"])).scalars())
+        for r in b.records:
+            if r.ts not in have:
+                c.execute(insert(records).values(user_id=u["id"], ts=r.ts, data=r.model_dump_json(exclude_none=True)))
+                have.add(r.ts)
+        rows = c.execute(select(records.c.data).where(records.c.user_id == u["id"]).order_by(records.c.ts)).scalars()
+        return {"records": [json.loads(x) for x in rows]}
+
+@app.post("/api/checkout")
+def checkout(d: Checkout, req: Request, authorization: str | None = Header(None)):
+    u = current(authorization)
+    key, secret = env("WOMPI_PUBLIC_KEY"), env("WOMPI_INTEGRITY_SECRET")
+    if not (key and secret): raise HTTPException(503, "Pagos aún no configurados")
+    if d.plan not in PLANS: raise HTTPException(400, "Plan inválido")
+    cents, ref = PLANS[d.plan][0], "p432-" + secrets.token_hex(12)
+    with engine.begin() as c:
+        c.execute(insert(orders).values(ref=ref, user_id=u["id"], plan=d.plan, cents=cents, status="PENDING", created=time.time()))
+    q = {"public-key": key, "currency": "COP", "amount-in-cents": cents, "reference": ref,
+         "signature:integrity": sha(f"{ref}{cents}COP{secret}")}
+    if env("PUBLIC_URL"): q["redirect-url"] = env("PUBLIC_URL")
+    return {"url": "https://checkout.wompi.co/p/?" + urlencode(q)}
+
+@app.post("/api/wompi")
+async def wompi(req: Request):
+    secret = env("WOMPI_EVENTS_SECRET")
+    if not secret: raise HTTPException(503)
+    try:
+        ev = await req.json()
+        raw = ""
+        for path in ev["signature"]["properties"]:
+            v = ev["data"]
+            for k in path.split("."): v = v[k]
+            raw += str(v)
+        ok = hmac.compare_digest(sha(f"{raw}{ev['timestamp']}{secret}"), str(ev["signature"]["checksum"]).lower())
+        tx = ev["data"]["transaction"]
+        ref, status, cents, cur = tx["reference"], tx["status"], tx["amount_in_cents"], tx["currency"]
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400)
+    if not ok: raise HTTPException(401)
+    with engine.begin() as c:
+        o = c.execute(select(orders).where(orders.c.ref == ref).with_for_update()).mappings().first()
+        if o and status == "APPROVED" and o["status"] != "APPROVED" and cents == o["cents"] and cur == "COP":
+            c.execute(update(orders).where(orders.c.ref == ref).values(status="APPROVED"))
+            u = c.execute(select(users).where(users.c.id == o["user_id"]).with_for_update()).mappings().first()
+            if u:
+                start = max(time.time(), u["premium_until"] or 0)
+                c.execute(update(users).where(users.c.id == u["id"]).values(premium_until=start + PLANS[o["plan"]][1] * 86400))
+    return {"ok": True}
+
+@app.get("/api/research")
+def research(x_admin_token: str | None = Header(None)):
+    admin = env("ADMIN_TOKEN")
+    if not admin or not hmac.compare_digest((x_admin_token or "").encode(), admin.encode()): raise HTTPException(401)
+    groups = defaultdict(lambda: defaultdict(list))
+    with engine.connect() as c:
+        rows = c.execute(select(records.c.user_id, records.c.data, users.c.sex, users.c.birth_year)
+                         .join(users).where(users.c.research.is_(True))).all()
+    for uid, data, sex, year in rows:
+        r = json.loads(data)
+        if r["type"] != "captura" or r.get("calm") is None: continue
+        hour = (datetime.fromisoformat(r["ts"].replace("Z", "+00:00")) - timedelta(hours=5)).hour
+        for dim, key in (("numero", r.get("num")), ("hora", hour), ("sexo", sex), ("decada", year and year // 10 * 10)):
+            if key is not None: groups[(dim, key)][uid].append(r["calm"])
+    return [{"dimension": d, "valor": k, "personas": len(p),
+             "calma": round(sum(sum(v) / len(v) for v in p.values()) / len(p), 2)}
+            for (d, k), p in groups.items() if len(p) >= MIN_GROUP]
+
+@app.get("/")
+def home(): return FileResponse(WEB / "index.html")
+
+@app.get("/{name}")
+def static(name: str):
+    if name not in PUBLIC: raise HTTPException(404)
+    return FileResponse(WEB / name)

@@ -1,7 +1,16 @@
 # Pulso 432
-El micrófono y el acelerómetro exigen HTTPS. Publica la carpeta `app/` detrás de tu proxy con TLS.
 
-    docker run -d --name pulso432 -p 8088:80 -v "$PWD/app":/usr/share/nginx/html:ro nginx:alpine
+## Solo app (prueba)
+GitHub Pages: sin cuentas ni nube.
 
-Apunta un subdominio HTTPS a ese puerto. Ábrelo en el móvil y usa "Agregar a pantalla de inicio".
-Los datos quedan solo en el navegador del móvil; exporta el CSV como respaldo.
+## Con cuentas, nube y pagos
+    cd server
+    cp .env.example .env   # editar
+    docker compose up -d --build
+
+Publicar `127.0.0.1:8088` detrás de Nginx con HTTPS, con `proxy_set_header X-Forwarded-For $remote_addr;`.
+En Wompi, configurar la URL de eventos: `https://TU_DOMINIO/api/wompi`. Probar primero en sandbox.
+Estadísticas: `curl -H "X-Admin-Token: $ADMIN_TOKEN" https://TU_DOMINIO/api/research` (grupos de 10 personas o más).
+
+Pendiente antes de vender: verificación de correo, recuperación de contraseña, respaldos de la base,
+términos de venta y revisión legal de `privacidad.html`.
