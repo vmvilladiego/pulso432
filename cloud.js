@@ -34,9 +34,10 @@ async function view(){
   <p class="mut">Para crear cuenta:</p>
   <label><input type="checkbox" id="cAd"> Soy mayor de 18 años</label><br>
   <label><input type="checkbox" id="cAc"> Acepto el <a href="privacidad.html" style="color:#f3d98b">tratamiento de mis datos</a> y los <a href="terminos.html" style="color:#f3d98b">términos</a></label><br>
-  <label><input type="checkbox" id="cRe"> (Opcional) Autorizo usar mis mediciones sin mi nombre en estadísticas</label>
+  <label><input type="checkbox" id="cRe"> (Opcional) Autorizo usar mis mediciones en análisis estadísticos y probabilísticos, y publicar solo resultados agregados y anónimos</label>
   <select id="cS" ${inp}><option value="">Sexo (opcional, estadísticas)</option><option value="F">Mujer</option><option value="M">Hombre</option><option value="N">Prefiero no decir</option></select>
   <select id="cN" ${inp}><option value="">Nacionalidad (opcional, estadísticas)</option><option value="CO">Colombia</option><option value="MX">México</option><option value="PE">Perú</option><option value="EC">Ecuador</option><option value="VE">Venezuela</option><option value="AR">Argentina</option><option value="CL">Chile</option><option value="ES">España</option><option value="US">Estados Unidos</option><option value="ZZ">Otra</option></select>
+  <div class="mut">🔒 Tus datos personales no se publican, venden ni comparten con otros usuarios. <a href="privacidad.html" style="color:#f3d98b">Ver cláusula y excepciones</a></div>
   <button class="sec" id="cReg">Crear cuenta</button><div class="mut" id="cSt"></div></div>`;
   const enter=async(path,extra)=>{const j=await api(path,{email:$('cE').value.trim(),password:$('cP').value,...extra});setToken(j.token);await view()};
   $('cFg').onclick=run(async()=>{await api('forgot',{email:$('cE').value.trim()});msg('Si el correo está registrado, recibirás un código.')});
