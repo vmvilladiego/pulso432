@@ -41,7 +41,7 @@ nav button{font-size:11px;padding:12px 2px}
   <select id="pSexo"><option value="">Sexo (para el saludo)</option><option value="F">Mujer</option><option value="M">Hombre</option><option value="N">Prefiero no decir</option></select>
   <label>País de origen (define los sorteos que se comparan)</label><select id="pPais"><option value="CO">Colombia</option><option value="MX">México</option><option value="PE">Perú</option><option value="EC">Ecuador</option><option value="VE">Venezuela</option><option value="AR">Argentina</option><option value="CL">Chile</option><option value="ES">España</option><option value="US">Estados Unidos</option><option value="ZZ">Otro</option></select>
   <select id="pFe"><option value="">Tradición o creencia</option><option value="cri">Cristiana</option><option value="jud">Judía</option><option value="otra">Otra religión</option><option value="esp">Espiritual sin religión</option><option value="no">Ninguna</option></select>
-  <select id="pInt"><option value="">Qué quiero trabajar</option><option>Salud</option><option>Dinero</option><option>Emociones</option><option>Relaciones</option><option>Espíritu</option><option>Suerte</option></select>
+  <fieldset style="border:0;padding:0;margin:0 0 8px"><legend>Qué quiero trabajar (puedes marcar varias)</legend><label><input type="checkbox" class="pInt" value="Salud"> Salud</label> <label><input type="checkbox" class="pInt" value="Dinero"> Dinero</label> <label><input type="checkbox" class="pInt" value="Emociones"> Emociones</label> <label><input type="checkbox" class="pInt" value="Relaciones"> Relaciones</label> <label><input type="checkbox" class="pInt" value="Espíritu"> Espíritu</label> <label><input type="checkbox" class="pInt" value="Suerte"> Suerte</label> </fieldset>
   <label><input type="checkbox" id="pSin"> Ocultar tarot y runas</label><br>
   <label><input type="checkbox" id="pOk"> Autorizo guardar estos datos en este móvil, incluida mi creencia</label>
   <button id="pSave">Guardar perfil</button><button class="sec" id="pDel">Borrar perfil</button><div class="mut" id="pSt"></div></details>
@@ -88,7 +88,8 @@ nav button{font-size:11px;padding:12px 2px}
 
 <section id="practicar">
  <div class="card"><h2>Práctica guiada</h2><div class="mut">Acompaña tu bienestar. No diagnostica, no cura ni reemplaza a un médico, psicólogo o asesor financiero.</div>
-  <p>¿Qué pesa hoy?</p><div id="areas"></div></div>
+  <p>¿Qué más pesa hoy?</p><div id="areas"></div></div>
+ <div id="plan"></div>
  <div class="card" id="pr" hidden><h2 id="prT"></h2><p id="prX"></p><textarea id="nota" rows="3" style="width:100%;border-radius:8px" placeholder="Mi acción concreta para hoy"></textarea>
   <button id="guardaP">Guardar acción</button><div class="mut" id="prS"></div></div>
  <div class="card"><h2>Respiración (3 min)</h2><div class="mut">A tu ritmo cómodo; detente si te mareas.</div><div class="big" id="br"></div><button id="resp">Empezar</button></div>

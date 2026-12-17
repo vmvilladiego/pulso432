@@ -127,6 +127,16 @@ const AREAS={
 let area='';
 for(const a in AREAS){const b=document.createElement('button');b.className='sec';b.textContent=a;b.onclick=()=>{area=a;$('pr').hidden=false;$('prT').textContent=a;$('prX').textContent=AREAS[a];$('prS').textContent=''};$('areas').append(b)}
 $('guardaP').onclick=()=>{const n=$('nota').value.trim();if(!n)return;store.push({type:'práctica',ts:new Date().toISOString(),num:dayNum(),kp:kpNow,area,nota:n});persist();$('nota').value='';$('prS').textContent='Guardado';renderData()};
+// Plan guiado con las áreas marcadas en el perfil
+function renderPlan(){let p={};try{p=JSON.parse(localStorage.getItem(KEY+'p'))||{}}catch(e){}
+ const mias=[].concat(p.int||[]).filter(a=>AREAS[a]),box=$('plan');box.textContent='';
+ mias.forEach((a,i)=>{const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<h2></h2><p></p><textarea rows="2" style="width:100%;border-radius:8px" placeholder="Mi acción concreta para hoy"></textarea><button>Guardar acción</button><div class="mut"></div>`;
+  const[h,x,t,b,m]=d.children,hecha=store.some(r=>r.type==='práctica'&&r.area===a&&ymd(new Date(r.ts))===ymd(new Date()));
+  h.textContent=`${i+1} de ${mias.length} · ${a}`;x.textContent=AREAS[a];if(hecha)m.textContent='✓ Ya registraste una acción hoy';
+  b.onclick=()=>{const n=t.value.trim();if(!n)return;store.push({type:'práctica',ts:new Date().toISOString(),num:dayNum(),kp:kpNow,area:a,nota:n});persist();t.value='';m.textContent='✓ Guardado';renderData()};box.append(d)});
+ [...$('areas').children].forEach(b=>b.hidden=mias.includes(b.textContent))}
+document.addEventListener('perfil',renderPlan);renderPlan();
 $('resp').onclick=()=>{$('resp').disabled=true;let s=0;const step=()=>{if(s>=180){clearInterval(iv);$('br').textContent='Listo';$('resp').disabled=false;return}
  const p=s%10;$('br').textContent=p<4?'Inhala':'Exhala';if(p===0||p===4)navigator.vibrate&&navigator.vibrate(120);s++};step();const iv=setInterval(step,1000)};
 renderNum();renderData();loadKp();setInterval(()=>{loadKp();renderNum()},15*60*1000);
@@ -183,16 +193,16 @@ $('na').add(new Option('Elige un número',''));for(const k in N)$('na').add(new 
 (()=>{const K=KEY+'p';const get=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
 const num=s=>{const t=s.normalize('NFD').replace(/[^a-zA-Z]/g,'').toLowerCase();return t?reduce([...t].reduce((a,c)=>a+(c.charCodeAt(0)-97)%9+1,0)):null};
 const card=t=>[...document.querySelectorAll('#oraculos .card')].find(c=>c.querySelector('h2')?.textContent.startsWith(t));
-function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo||'';$('pFe').value=p.fe||'';$('pInt').value=p.int||'';$('pPais').value=p.pais||'CO';$('pSin').checked=!!p.sin;$('pOk').checked=!!p.ok;
+function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo||'';$('pFe').value=p.fe||'';const it=[].concat(p.int||[]);document.querySelectorAll('.pInt').forEach(c=>c.checked=it.includes(c.value));$('pPais').value=p.pais||'CO';$('pSin').checked=!!p.sin;$('pOk').checked=!!p.ok;
  const show=(t,v)=>{const c=card(t);if(c)c.hidden=!v};const biblia=!p.fe||p.fe==='cri'||p.fe==='esp';
  show('Palabra',biblia);show('Ángel',biblia||p.fe==='otra');show('Tarot',!p.sin);show('Runa',!p.sin);
  $('saludo').textContent=p.nom?`${p.sexo==='F'?'Bienvenida':p.sexo==='M'?'Bienvenido':'Hola'}, ${p.nom.split(' ')[0]}`:'Tu lectura';
  const b=$('birth').value,l=[];if(b)l.push(`Camino de vida: ${reduce(digits(b))}. ${MEAN[reduce(digits(b))]}`);
  if(p.nom&&num(p.nom))l.push(`Número de tu nombre: ${num(p.nom)}. ${MEAN[num(p.nom)]}`);
- if(p.int)l.push(`Tu intención: ${p.int}. Elige hoy una acción en Practicar.`);
+ if(it.length)l.push(`Quieres trabajar: ${it.join(', ')}. Tu plan está en Practicar.`);
  $('lectura').textContent=l.length?l.join(' '):'Completa tu perfil y tu fecha de nacimiento para verla.'}
 $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la autorización para guardar.';return}
- try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,pais:$('pPais').value,sin:$('pSin').checked,ok:true}));localStorage.setItem(KEY+'b',$('birth').value);$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
+ try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:[...document.querySelectorAll('.pInt:checked')].map(c=>c.value),pais:$('pPais').value,sin:$('pSin').checked,ok:true}));localStorage.setItem(KEY+'b',$('birth').value);$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
 $('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b');localStorage.removeItem(KEY+'j');localStorage.removeItem(KEY+'m')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();document.dispatchEvent(new Event('perfil'));$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
 
