@@ -18,3 +18,4 @@ Pendiente antes de vender: verificación de correo, SMTP configurado, prueba de 
 `privacidad.html` y `terminos.html`. Las versiones de dependencias conviene fijarlas tras la primera compilación.
 
 Referidos: `GET /api/payouts` (con `X-Admin-Token`) lista comisiones disponibles; se pagan por fuera y se marcan con `POST /api/payouts` `{"orders":[...]}`.
+Modelado: `GET /api/dataset` (con `X-Admin-Token`) entrega filas numéricas seudónimas. Uso interno.

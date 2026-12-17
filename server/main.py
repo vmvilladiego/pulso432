@@ -17,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
@@ -111,7 +111,8 @@ class Register(Login):
 
 class Record(BaseModel):
     ts: str = Field(max_length=32, pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
-    type: str = Field(pattern="^(captura|prueba)$")
+    type: str = Field(pattern="^(captura|prueba|mano)$")
+    mano: dict[str, float] | None = Field(None, max_length=20)
     num: int | None = None
     kp: float | None = None
     hz: float | None = None
@@ -333,12 +334,16 @@ def research(x_admin_token: str | None = Header(None)):
         rows = c.execute(select(records.c.user_id, records.c.data, users.c.sex, users.c.birth_year,
                          users.c.country, users.c.life_path, users.c.birth_month)
                          .join(users).where(users.c.research.is_(True))).all()
+    elements = {}
+    for uid, data, *_ in sorted(rows, key=lambda x: x[1]):
+        r = json.loads(data)
+        if r["type"] == "mano" and r.get("mano"): elements[uid] = int(r["mano"].get("elemento", 0))
     for uid, data, sex, year, country, path, month in rows:
         r = json.loads(data)
         if r["type"] != "captura" or r.get("calm") is None: continue
         hour = (datetime.fromisoformat(r["ts"].replace("Z", "+00:00")) - timedelta(hours=5)).hour
         for dim, key in (("numero_del_dia", r.get("num")), ("hora", hour), ("sexo", sex), ("decada", year and year // 10 * 10),
-                         ("pais", country), ("camino_de_vida", path), ("mes_nacimiento", month)):
+                         ("pais", country), ("elemento_mano", elements.get(uid)), ("camino_de_vida", path), ("mes_nacimiento", month)):
             if key is not None: groups[(dim, key)][uid].append((r["calm"], r.get("rms"), r.get("hz")))
     def avg(people, i, nd):  # promedio por persona, luego del grupo
         means = [sum(x) / len(x) for x in ([v[i] for v in rs if v[i] is not None] for rs in people.values()) if x]
@@ -349,6 +354,30 @@ def research(x_admin_token: str | None = Header(None)):
 def require_admin(token):
     admin = env("ADMIN_TOKEN")
     if not admin or not hmac.compare_digest((token or "").encode(), admin.encode()): raise HTTPException(401)
+
+@app.get("/api/dataset")
+def dataset(x_admin_token: str | None = Header(None)):
+    """Filas numéricas seudónimas para modelar. Uso interno: no publicar ni compartir."""
+    require_admin(x_admin_token)
+    with engine.connect() as c:
+        rows = c.execute(select(records.c.user_id, records.c.data, users.c.sex, users.c.birth_year, users.c.birth_month,
+                         users.c.life_path, users.c.country).join(users).where(users.c.research.is_(True))
+                         .order_by(records.c.ts)).all()
+    people = {}
+    for uid, data, sex, year, month, path, country in rows:
+        p = people.setdefault(uid, {"base": {"sexo": sex, "anio": year, "mes": month, "camino": path, "pais": country},
+                                    "caps": [], "mano": {}})
+        r = json.loads(data)
+        if r["type"] == "captura": p["caps"].append(r)
+        if r["type"] == "mano": p["mano"] = r.get("mano") or {}
+    if len(people) < MIN_GROUP: return []
+    def mean(caps, k):
+        v = [c[k] for c in caps if c.get(k) is not None]
+        return round(sum(v) / len(v), 4) if v else None
+    out = [{**p["base"], "capturas": len(p["caps"]), **{k: mean(p["caps"], k) for k in ("calm", "rms", "hz", "kp")},
+            **{"mano_" + k: v for k, v in p["mano"].items()}} for p in people.values()]
+    secrets.SystemRandom().shuffle(out)
+    return out
 
 @app.get("/api/payouts")
 def payouts(x_admin_token: str | None = Header(None)):
