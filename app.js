@@ -12,9 +12,9 @@ const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const dayNum=()=>reduce(digits(ymd(new Date())));
 const MEAN={1:'Inicios, decisión, liderazgo.',2:'Cooperación, escucha, paciencia.',3:'Expresión y creatividad.',4:'Orden, estructura, trabajo.',5:'Cambio y movimiento.',6:'Cuidado y responsabilidad.',7:'Análisis e introspección.',8:'Gestión, resultados.',9:'Cierre y servicio.',11:'Intuición e inspiración.',22:'Construcción a gran escala.',33:'Enseñanza y servicio.'};
 function renderNum(){const n=dayNum();$('num').textContent=n;$('numTxt').textContent=MEAN[n];
- let b='';try{b=localStorage.getItem(KEY+'b')||''}catch(e){}$('birth').value=b;
+ let b='';try{b=localStorage.getItem(KEY+'b')||''}catch(e){}if(b)$('birth').value=b;else b=$('birth').value;
  if(b){const [,m,d]=b.split('-');const p=reduce(digits(m+d+new Date().getFullYear())+digits(new Date().getMonth()+1)+digits(new Date().getDate()));$('pers').textContent=`Día personal: ${p}. ${MEAN[p]}`}}
-$('birth').onchange=e=>{try{localStorage.setItem(KEY+'b',e.target.value)}catch(x){}renderNum()};
+$('birth').onchange=e=>{try{if(JSON.parse(localStorage.getItem(KEY+'p'))?.ok)localStorage.setItem(KEY+'b',e.target.value)}catch(x){}renderNum()};
 
 // Gráficos
 function draw(c,vals,max){const w=c.width=c.clientWidth*2,h=c.height=240,x=c.getContext('2d');const bw=w/vals.length;x.fillStyle='#5b7cfa';vals.forEach((v,i)=>{const bh=Math.max(1,Math.min(1,v/max)*h);x.fillRect(i*bw,h-bh,Math.max(1,bw-1),bh)})}
@@ -147,7 +147,7 @@ let tono=null;
 function personalNum(){const b=$('birth').value;if(!b)return null;const [,m,d]=b.split('-'),t=new Date();return reduce(digits(m+d+t.getFullYear())+digits(t.getMonth()+1)+digits(t.getDate()))}
 function renderReg(){const n=dayNum(),p=personalNum(),[pl]=REG[n],[,hz,fin]=REG[p??n];
  $('reg').textContent=`Número ${n} · regente: ${pl}`;$('freq').textContent=hz+' Hz';$('freq').dataset.hz=hz;
- $('freqTxt').textContent=`Para ${fin}. ${p?'Según tu día personal '+p+'.':'Agrega tu fecha de nacimiento para personalizarla.'}`}
+ $('freqTxt').textContent=`Para ${fin}. ${p?'Según tu día personal '+p+'.':'Guarda tu fecha de nacimiento en Mi perfil para personalizarla.'}`}
 function parar(){if(tono){clearTimeout(tono.t);tono.c.close();tono=null}$('sint').textContent='Sintonizar 3 minutos'}
 $('sint').onclick=async()=>{if(tono)return parar();const c=new AudioContext();tono={c};await c.resume();const o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
  o.frequency.value=+$('freq').dataset.hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+4);g.gain.setValueAtTime(.06,t+176);g.gain.linearRampToValueAtTime(0,t+180);
@@ -192,7 +192,7 @@ function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo
  if(p.int)l.push(`Tu intención: ${p.int}. Elige hoy una acción en Practicar.`);
  $('lectura').textContent=l.length?l.join(' '):'Completa tu perfil y tu fecha de nacimiento para verla.'}
 $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la autorización para guardar.';return}
- try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,pais:$('pPais').value,sin:$('pSin').checked,ok:true}));$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
+ try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,pais:$('pPais').value,sin:$('pSin').checked,ok:true}));localStorage.setItem(KEY+'b',$('birth').value);$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
 $('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b');localStorage.removeItem(KEY+'j');localStorage.removeItem(KEY+'m')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();document.dispatchEvent(new Event('perfil'));$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
 

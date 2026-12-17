@@ -37,6 +37,7 @@ nav button{font-size:11px;padding:12px 2px}
  <details class="card" id="perfil"><summary><b>Mi perfil (opcional)</b></summary>
   <p class="mut">Se guarda solo en este móvil. Sirve para adaptar el contenido; no cambia lo que vaya a pasarte.</p>
   <input id="pNom" placeholder="Nombre completo">
+  <label for="birth">Fecha de nacimiento</label><input type="date" id="birth"><div id="pers"></div>
   <select id="pSexo"><option value="">Sexo (para el saludo)</option><option value="F">Mujer</option><option value="M">Hombre</option><option value="N">Prefiero no decir</option></select>
   <label>País de origen (define los sorteos que se comparan)</label><select id="pPais"><option value="CO">Colombia</option><option value="MX">México</option><option value="PE">Perú</option><option value="EC">Ecuador</option><option value="VE">Venezuela</option><option value="AR">Argentina</option><option value="CL">Chile</option><option value="ES">España</option><option value="US">Estados Unidos</option><option value="ZZ">Otro</option></select>
   <select id="pFe"><option value="">Tradición o creencia</option><option value="cri">Cristiana</option><option value="jud">Judía</option><option value="otra">Otra religión</option><option value="esp">Espiritual sin religión</option><option value="no">Ninguna</option></select>
@@ -51,7 +52,7 @@ nav button{font-size:11px;padding:12px 2px}
  <div class="card"><h2>Oráculo del día</h2><div class="big" id="luna"></div><div id="orac"></div><p><i id="mantra"></i></p><div class="mut">Símbolos para meditar, no predicciones.</div></div>
  <div class="card"><h2>Numerología del día</h2><div class="big" id="num"></div><div id="numTxt"></div>
   <div class="mut">Lectura simbólica y reflexiva. No predice hechos.</div>
-  <p class="mut">Fecha de nacimiento (opcional, para tu día personal)</p><input type="date" id="birth"><div id="pers"></div></div>
+  </div>
  <div class="card"><h2>Actividad geomagnética (NOAA, índice Kp)</h2><div class="big" id="kp">–</div><div class="mut" id="kpTxt">Consultando…</div><canvas id="kpC"></canvas></div>
  <div class="card"><h2>Ventanas de medición</h2><div class="mut">Amanecer, mediodía, atardecer y noche. Son horas fijas para comparar datos, no momentos de sensibilidad demostrada. La app debe estar abierta.</div>
   <button class="sec" id="ics">Agregar recordatorios al calendario</button></div>

@@ -44,7 +44,7 @@ card.innerHTML=`<h2>🔢 Mi jugada y los resultados</h2><div id="sJ"></div><div 
 $('oraculos').prepend(card);
 const balls=j=>`${j.nums.map(n=>String(n).padStart(2,'0')).join(' · ')}  +  ${String(j.sb).padStart(2,'0')}`;
 function render(){seal();const plays=rd(PK,[]).filter(x=>x.pais===country()),ds=draws(),hoy=now().f,j=plays.find(x=>x.fecha===hoy),G=Object.keys(GAMES(country()));
- $('sJ').innerHTML=j?`<p>Hoy ${esc(j.fecha)} · día ${j.dia} · personal ${j.personal} · camino ${j.camino}</p>${country()==='CO'?`<div class="big" style="font-size:1.4rem">${balls(j)}</div>`:''}<p>4 cifras: <b>${j.c4}</b> · 3: <b>${j.c4.slice(1)}</b> · 2: <b>${j.c4.slice(2)}</b></p><div class="mut">${j.valida?'Sellada antes del sorteo.':'Creada después del corte: no entra en la estadística.'}</div>`:'<p>Agrega tu fecha de nacimiento en la pestaña Hoy para recibir tu jugada.</p>';
+ $('sJ').innerHTML=j?`<p>Hoy ${esc(j.fecha)} · día ${j.dia} · personal ${j.personal} · camino ${j.camino}</p>${country()==='CO'?`<div class="big" style="font-size:1.4rem">${balls(j)}</div>`:''}<p>4 cifras: <b>${j.c4}</b> · 3: <b>${j.c4.slice(1)}</b> · 2: <b>${j.c4.slice(2)}</b></p><div class="mut">${j.valida?'Sellada antes del sorteo.':'Creada después del corte: no entra en la estadística.'}</div>`:'<p>Guarda tu fecha de nacimiento en Mi perfil (pestaña Hoy) para recibir tu jugada.</p>';
  $('sR').innerHTML=ds.slice(0,6).map(d=>{const saved=plays.find(x=>x.fecha===d.fecha),p=saved||make(d.fecha);
   return`<p><b>${esc(d.juego)} ${esc(d.fecha)}</b>: ${d.numero?esc(d.numero):esc(balls(d))}<br>${p?`${saved?(saved.valida?'Tu jugada':'Jugada creada tarde'):'Reconstruida hoy (no la recibiste ese día)'}: ${esc(score(p,d).txt)} Día ${p.dia}, personal ${p.personal}.`:'Completa tu perfil para compararlo.'}</p>`}).join('')||'<p class="mut">No hay resultados cargados para tu país.</p>';
  $('sS').textContent=stats(plays,ds);
@@ -56,4 +56,4 @@ $('sOk').onclick=()=>{const f=$('sF').value,g=$('sG').value,v=$('sN').value.matc
  if(GAMES(country())[g].tipo==='balotas'){const a=v.map(Number),n=a.slice(0,5);if(a.length!==6||new Set(n).size!==5||n.some(x=>x<1||x>43)||a[5]<1||a[5]>16)return bad('Van 5 números distintos de 1 a 43 y la superbalota de 1 a 16.');d.nums=n;d.sb=a[5]}
  else{if(v.length!==1||v[0].length!==4)return bad('Escribe un número de 4 cifras.');d.numero=v[0]}
  wr(MK,[...rd(MK,[]).filter(x=>x.fecha!==f||x.juego!==g||x.pais!==d.pais),d]);bad('Guardado');render()};
-$('birth').addEventListener('change',render);document.addEventListener('perfil',render);render();load()})();
+document.addEventListener('perfil',render);render();load()})();
