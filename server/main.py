@@ -406,8 +406,8 @@ class Draw(BaseModel):
     pais: str = Field(pattern="^[A-Z]{2}$")
     juego: str = Field(min_length=3, max_length=40)
     fecha: str = Field(pattern=r"^\d{4}-\d\d-\d\d$")
-    nums: list[int] | None = Field(None, min_length=5, max_length=5)
-    sb: int | None = Field(None, ge=1, le=16)
+    nums: list[int] | None = Field(None, min_length=5, max_length=6)
+    sb: int | None = Field(None, ge=0, le=26)
     numero: str | None = Field(None, pattern=r"^\d{4}$")
 
 @app.get("/api/results")
@@ -418,7 +418,7 @@ def results():
 @app.post("/api/results")
 def add_result(d: Draw, x_admin_token: str | None = Header(None)):
     require_admin(x_admin_token)
-    balls = d.nums is not None and d.sb is not None and len(set(d.nums)) == 5 and all(1 <= n <= 43 for n in d.nums)
+    balls = d.nums is not None and len(set(d.nums)) == len(d.nums) and all(0 <= n <= 70 for n in d.nums)
     if not balls and d.numero is None: raise HTTPException(422)
     key, data = f"{d.fecha}|{d.pais}|{d.juego}", d.model_dump_json(exclude_none=True)
     with engine.begin() as c:

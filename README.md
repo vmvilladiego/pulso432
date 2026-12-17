@@ -21,5 +21,5 @@ Referidos: `GET /api/payouts` (con `X-Admin-Token`) lista comisiones disponibles
 Modelado: `GET /api/dataset` (con `X-Admin-Token`) entrega filas numéricas seudónimas. Uso interno.
 
 ## Resultados de sorteos
-No hay carga automática. Añada cada sorteo a `resultados.json` o, con el servidor desplegado, envíelo a `POST /api/results` con la cabecera `X-Admin-Token`.
+`tools/recolectar.py` trae Baloto/Revancha (baloto.com) y Powerball/Mega Millions (data.ny.gov); GitHub Actions lo ejecuta a diario y actualiza `resultados.json`. En un servidor propio, prográmelo con cron. Los demás juegos se registran a mano o con `POST /api/results` (`X-Admin-Token`). Revise los términos de cada fuente antes de un uso comercial.
 La jugada del día se guarda solo en el móvil y cuenta en la estadística si se creó antes de las 21:00 (Colombia).

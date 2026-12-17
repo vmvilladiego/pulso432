@@ -1,0 +1,26 @@
+name: Resultados de sorteos
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/recolectar.py, .github/workflows/resultados.yml]
+  schedule:
+    - cron: "17 5 * * *"   # 00:17 Colombia
+    - cron: "17 13 * * *"  # reintento 08:17
+permissions:
+  contents: write
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/recolectar.py resultados.json
+        id: run
+        continue-on-error: true
+      - run: |
+          git diff --quiet resultados.json && exit 0
+          git config user.name "pulso432-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -qm "Actualiza resultados de sorteos" resultados.json
+          git push
+      - if: steps.run.outcome == 'failure'
+        run: exit 1
