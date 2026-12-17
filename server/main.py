@@ -17,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "noche.js", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
@@ -55,12 +55,12 @@ def throttle(key, n, secs=300):
 
 def limit(req: Request): throttle("ip:" + req.client.host, 20)
 
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; "
        "connect-src 'self' https://services.swpc.noaa.gov; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'none'")
 HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
            "Referrer-Policy": "no-referrer", "Strict-Transport-Security": "max-age=31536000",
-           "Permissions-Policy": "microphone=(self), accelerometer=(self), camera=(), geolocation=()"}
+           "Permissions-Policy": "microphone=(self), accelerometer=(self), camera=(self), geolocation=()"}
 
 @app.middleware("http")
 async def harden(req: Request, call_next):
@@ -111,7 +111,8 @@ class Register(Login):
 
 class Record(BaseModel):
     ts: str = Field(max_length=32, pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
-    type: str = Field(pattern="^(captura|prueba|mano)$")
+    type: str = Field(pattern="^(captura|prueba|mano|noche)$")
+    noche: dict[str, float] | None = Field(None, max_length=10)
     mano: dict[str, float] | None = Field(None, max_length=20)
     num: int | None = None
     kp: float | None = None

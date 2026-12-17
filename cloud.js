@@ -16,7 +16,7 @@ const setToken=t=>{token=t;try{localStorage.setItem(T,t)}catch(e){}};
 async function sync(me){
  let owner='';try{owner=localStorage.getItem(KEY+'o')||''}catch(e){}
  const mine=!owner||owner===String(me.id);
- const keys=['ts','type','num','kp','hz','db','rms','vhz','calm','before','delta','tuning','mano'];
+ const keys=['ts','type','num','kp','hz','db','rms','vhz','calm','before','delta','tuning','mano','noche'];
  const send=mine?store.filter(r=>r.type!=='práctica').map(r=>Object.fromEntries(keys.map(k=>[k,r[k]??null]))):[];
  const j=await api('sync',{records:send});
  const notes=mine?store.filter(r=>r.type==='práctica'):[];

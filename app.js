@@ -109,7 +109,7 @@ function renderData(){
  $('hist').innerHTML=table(['Fecha','Tipo','Hz','Núm','Calma'],store.slice(-30).reverse().map(r=>[new Date(r.ts).toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'}),r.type,r.hz,r.num,r.calm]));
 }
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('csv').onclick=()=>{const c=['ts','type','num','kp','hz','tuning','db','rms','vhz','before','calm','delta','area','nota','mano'];download('pulso432.csv',[c.join(','),...store.map(r=>c.map(k=>'"'+String((typeof r[k]==='object'&&r[k]?JSON.stringify(r[k]):r[k])??'').replace(/"/g,'""')+'"').join(','))].join('\n'),'text/csv')};
+$('csv').onclick=()=>{const c=['ts','type','num','kp','hz','tuning','db','rms','vhz','before','calm','delta','area','nota','mano','noche'];download('pulso432.csv',[c.join(','),...store.map(r=>c.map(k=>'"'+String((typeof r[k]==='object'&&r[k]?JSON.stringify(r[k]):r[k])??'').replace(/"/g,'""')+'"').join(','))].join('\n'),'text/csv')};
 $('wipe').onclick=()=>{if(confirm('¿Borrar todo el historial?')){store=[];persist();renderData()}};
 $('ics').onclick=()=>{const d=ymd(new Date()).replace(/-/g,'');
  const ev=['060000','120000','180000','210000'].map(h=>`BEGIN:VEVENT\r\nUID:pulso-${h}@pulso432\r\nDTSTAMP:${d}T000000Z\r\nDTSTART:${d}T${h}\r\nDURATION:PT5M\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medir en Pulso 432\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medir\r\nTRIGGER:PT0S\r\nEND:VALARM\r\nEND:VEVENT`).join('\r\n');
