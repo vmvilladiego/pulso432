@@ -1,11 +1,12 @@
-import hashlib, hmac, json, os, secrets, time
+import hashlib, hmac, json, os, secrets, smtplib, ssl, time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import (Boolean, Column, Float, ForeignKey, Integer, MetaData, String, Table,
                         UniqueConstraint, create_engine, delete, insert, select, update)
@@ -16,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "manifest.json", "icon.png", "privacidad.html", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
@@ -31,15 +32,38 @@ records = Table("records", md, Column("id", Integer, primary_key=True),
     UniqueConstraint("user_id", "ts"))
 orders = Table("orders", md, Column("ref", String(64), primary_key=True), Column("user_id", Integer),
     Column("plan", String(10)), Column("cents", Integer), Column("status", String(20)), Column("created", Float))
+resets = Table("resets", md, Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("code", String(64)), Column("expires", Float), Column("tries", Integer))
 md.create_all(engine)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 hits = defaultdict(deque)
 
-def limit(req: Request):
-    q, now = hits[req.client.host], time.time()
-    while q and q[0] < now - 300: q.popleft()
-    if len(q) >= 20: raise HTTPException(429, "Demasiados intentos, espera unos minutos")
+def throttle(key, n, secs=300):
+    if len(hits) > 50000: hits.clear()
+    q, now = hits[key], time.time()
+    while q and q[0] < now - secs: q.popleft()
+    if len(q) >= n: raise HTTPException(429, "Demasiados intentos, espera unos minutos")
     q.append(now)
+
+def limit(req: Request): throttle("ip:" + req.client.host, 20)
+
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "connect-src 'self' https://services.swpc.noaa.gov; object-src 'none'; base-uri 'none'; "
+       "form-action 'self'; frame-ancestors 'none'")
+HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+           "Referrer-Policy": "no-referrer", "Strict-Transport-Security": "max-age=31536000",
+           "Permissions-Policy": "microphone=(self), accelerometer=(self), camera=(), geolocation=()"}
+
+@app.middleware("http")
+async def harden(req: Request, call_next):
+    if req.method in ("POST", "PUT"):
+        size = req.headers.get("content-length")
+        if not size or not size.isdigit() or int(size) > 700_000:
+            return JSONResponse({"detail": "Solicitud demasiado grande o inválida"}, 413, headers=HEADERS)
+    res = await call_next(req)
+    res.headers.update(HEADERS)
+    if req.url.path.startswith("/api/"): res.headers["Cache-Control"] = "no-store"
+    return res
 
 def hash_pwd(p, salt=None):
     salt = salt or secrets.token_bytes(16)
@@ -74,7 +98,7 @@ class Register(Login):
     birth_year: int | None = Field(None, ge=1900, le=2015)
 
 class Record(BaseModel):
-    ts: str = Field(max_length=32)
+    ts: str = Field(max_length=32, pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
     type: str = Field(pattern="^(captura|prueba)$")
     num: int | None = None
     kp: float | None = None
@@ -117,6 +141,7 @@ def register(d: Register, req: Request):
 @app.post("/api/login")
 def login(d: Login, req: Request):
     limit(req)
+    throttle("login:" + d.email.lower(), 10, 900)
     with engine.begin() as c:
         u = c.execute(select(users).where(users.c.email == d.email.lower())).mappings().first()
         stored = u["pwd"] if u else hash_pwd("x" * 10)
@@ -147,7 +172,7 @@ def consent(d: Consent, authorization: str | None = Header(None)):
 def erase(authorization: str | None = Header(None)):
     u = current(authorization)
     with engine.begin() as c:
-        for t in (records, sessions):
+        for t in (records, sessions, resets):
             c.execute(delete(t).where(t.c.user_id == u["id"]))
         c.execute(update(orders).where(orders.c.user_id == u["id"]).values(user_id=None))
         c.execute(delete(users).where(users.c.id == u["id"]))
@@ -161,6 +186,7 @@ def sync(b: Batch, authorization: str | None = Header(None)):
         have = set(c.execute(select(records.c.ts).where(records.c.user_id == u["id"])).scalars())
         for r in b.records:
             if r.ts not in have:
+                if len(have) >= 5000: break
                 c.execute(insert(records).values(user_id=u["id"], ts=r.ts, data=r.model_dump_json(exclude_none=True)))
                 have.add(r.ts)
         rows = c.execute(select(records.c.data).where(records.c.user_id == u["id"]).order_by(records.c.ts)).scalars()
@@ -205,6 +231,53 @@ async def wompi(req: Request):
             if u:
                 start = max(time.time(), u["premium_until"] or 0)
                 c.execute(update(users).where(users.c.id == u["id"]).values(premium_until=start + PLANS[o["plan"]][1] * 86400))
+    return {"ok": True}
+
+class Email(BaseModel):
+    email: str = Field(max_length=254)
+
+class Reset(Login):
+    code: str = Field(max_length=40)
+
+def send_mail(to, text):
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = env("SMTP_FROM"), to, "Pulso 432: recuperar contraseña"
+    msg.set_content(text)
+    with smtplib.SMTP(env("SMTP_HOST"), int(env("SMTP_PORT", "587")), timeout=20) as s:
+        s.starttls(context=ssl.create_default_context())
+        s.login(env("SMTP_USER"), env("SMTP_PASSWORD"))
+        s.send_message(msg)
+
+@app.post("/api/forgot")
+def forgot(d: Email, req: Request, bg: BackgroundTasks):
+    limit(req)
+    if not env("SMTP_HOST"): raise HTTPException(503, "Recuperación no disponible; escribe a soporte")
+    email = d.email.strip().lower()
+    throttle("forgot:" + email, 3, 3600)
+    with engine.begin() as c:
+        uid = c.execute(select(users.c.id).where(users.c.email == email)).scalar()
+        if uid:
+            code = secrets.token_urlsafe(9)
+            c.execute(delete(resets).where(resets.c.user_id == uid))
+            c.execute(insert(resets).values(user_id=uid, code=sha(code), expires=time.time() + 900, tries=0))
+            bg.add_task(send_mail, email, f"Tu código (vence en 15 minutos): {code}")
+    return {"ok": True}
+
+@app.post("/api/reset")
+def reset(d: Reset, req: Request):
+    limit(req)
+    ok = False
+    with engine.begin() as c:
+        row = c.execute(select(resets).join(users).where(users.c.email == d.email.lower())).mappings().first()
+        if row and row["expires"] > time.time() and row["tries"] < 5:
+            ok = hmac.compare_digest(sha(d.code.strip()), row["code"])
+            if ok:
+                c.execute(update(users).where(users.c.id == row["user_id"]).values(pwd=hash_pwd(d.password)))
+                for t in (sessions, resets):
+                    c.execute(delete(t).where(t.c.user_id == row["user_id"]))
+            else:
+                c.execute(update(resets).where(resets.c.user_id == row["user_id"]).values(tries=row["tries"] + 1))
+    if not ok: raise HTTPException(400, "Código inválido o vencido")
     return {"ok": True}
 
 @app.get("/api/research")

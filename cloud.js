@@ -27,13 +27,17 @@ async function view(){
  if(!me){sec.innerHTML=`<div class="card"><h2>Ingresar o registrarse</h2>
   <input id="cE" type="email" placeholder="Correo" autocomplete="email" ${inp}><input id="cP" type="password" placeholder="Contraseña (mínimo 10)" ${inp}>
   <button id="cIn">Ingresar</button>
+  <details><summary class="mut">Olvidé mi contraseña</summary><button class="sec" id="cFg">Enviar código a mi correo</button>
+  <input id="cC" placeholder="Código recibido" ${inp}><button class="sec" id="cRs">Cambiar (escribe la nueva arriba)</button></details>
   <p class="mut">Para crear cuenta:</p>
   <label><input type="checkbox" id="cAd"> Soy mayor de 18 años</label><br>
-  <label><input type="checkbox" id="cAc"> Acepto el <a href="privacidad.html" style="color:#f3d98b">tratamiento de mis datos</a></label><br>
+  <label><input type="checkbox" id="cAc"> Acepto el <a href="privacidad.html" style="color:#f3d98b">tratamiento de mis datos</a> y los <a href="terminos.html" style="color:#f3d98b">términos</a></label><br>
   <label><input type="checkbox" id="cRe"> (Opcional) Autorizo usar mis mediciones sin mi nombre en estadísticas</label>
   <select id="cS" ${inp}><option value="">Sexo (opcional, estadísticas)</option><option value="F">Mujer</option><option value="M">Hombre</option><option value="N">Prefiero no decir</option></select>
   <button class="sec" id="cReg">Crear cuenta</button><div class="mut" id="cSt"></div></div>`;
   const enter=async(path,extra)=>{const j=await api(path,{email:$('cE').value.trim(),password:$('cP').value,...extra});setToken(j.token);await view()};
+  $('cFg').onclick=run(async()=>{await api('forgot',{email:$('cE').value.trim()});msg('Si el correo está registrado, recibirás un código.')});
+  $('cRs').onclick=run(async()=>{await api('reset',{email:$('cE').value.trim(),password:$('cP').value,code:$('cC').value});msg('Contraseña cambiada. Ya puedes ingresar.')});
   $('cIn').onclick=run(()=>enter('login',{}));
   $('cReg').onclick=run(()=>{const b=$('birth').value;return enter('register',{accept:$('cAc').checked,adult:$('cAd').checked,research:$('cRe').checked,sex:$('cS').value||null,birth_year:b&&+b.slice(0,4)<=2015?+b.slice(0,4):null})});
   return}

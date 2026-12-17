@@ -195,3 +195,7 @@ $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la aut
  try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:$('pInt').value,sin:$('pSin').checked,ok:true}));$('pSt').textContent='Guardado';apply()}catch(e){$('pSt').textContent='No se pudo guardar'}};
 $('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
+
+// Compartir
+$('share').onclick=async()=>{const url=new URL('inicio.html',location.href).href,text='Tu pausa diaria: numerología, oráculos y frecuencias.';
+ if(navigator.share){try{await navigator.share({title:'Pulso 432',text,url})}catch(e){}}else location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url)};

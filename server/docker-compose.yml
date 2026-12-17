@@ -7,6 +7,17 @@ services:
     ports: ["127.0.0.1:8088:8000"]
     depends_on: {db: {condition: service_healthy}}
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  backup:
+    image: postgres:16-alpine
+    environment: {PGPASSWORD: "${POSTGRES_PASSWORD}"}
+    volumes: [./backups:/backups]
+    entrypoint: ["sh","-c","umask 077; while true; do if pg_dump -h db -U pulso -Fc pulso > /backups/tmp; then mv /backups/tmp /backups/pulso-$$(date +%F).dump; fi; find /backups -name '*.dump' -mtime +14 -delete; sleep 86400; done"]
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
   db:
     image: postgres:16-alpine
     environment: {POSTGRES_USER: pulso, POSTGRES_DB: pulso, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"}
