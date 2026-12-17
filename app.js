@@ -170,3 +170,11 @@ let dias=[];try{dias=JSON.parse(localStorage.getItem(KEY+'r'))||[]}catch(e){}
 if(!dias.includes(hoy))dias.push(hoy);try{localStorage.setItem(KEY+'r',JSON.stringify(dias.slice(-400)))}catch(e){}
 let n=0,d=new Date();while(dias.includes(ymd(d))){n++;d.setDate(d.getDate()-1)}
 $('racha').textContent=`🔥 Racha: ${n} ${n===1?'día':'días'}`})();
+
+// Ángeles: arcángel por día de la semana (asignación de tradición esotérica) y números repetidos
+(()=>{const A=[['Miguel','protección','Cuida tus límites con serenidad.'],['Gabriel','mensajes','Di hoy lo que tienes pendiente, con respeto.'],['Samuel','amor y valor','Haz un gesto de afecto.'],['Rafael','sanación','Cuida tu cuerpo y atiende tus citas médicas.'],['Zadquiel','perdón','Suelta un resentimiento.'],['Haniel','armonía','Busca un momento de belleza.'],['Casiel','paciencia','Descansa y ordena.']];
+// domingo=Miguel, lunes=Gabriel ... sábado=Casiel
+const hoy=(new Date()).getDay(),a=A[hoy];
+$('angel').textContent=`Arcángel ${a[0]}: ${a[1]}. ${a[2]}`;
+const N={'111':'Atiende el pensamiento que más repites.','222':'Paciencia y equilibrio.','333':'Expresa tu talento.','444':'Apóyate en tus bases.','555':'Se vale cambiar.','666':'Equilibra lo material y lo espiritual.','777':'Reflexiona y aprende.','888':'Administra bien lo que recibes.','999':'Cierra lo pendiente.','1111':'Define una intención.'};
+$('na').add(new Option('Elige un número',''));for(const k in N)$('na').add(new Option(k,k));$('na').onchange=e=>$('naTxt').textContent=N[e.target.value]||''})();
