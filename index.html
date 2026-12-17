@@ -23,6 +23,10 @@ button{background:linear-gradient(135deg,#7b4dff,#b0479a)}button.sec{background:
 nav{background:#0d0a1d}nav button{background:none}nav button.on{color:#f3d98b}
 #flor{display:block;width:170px;margin:0 auto 10px;animation:giro 90s linear infinite}
 @keyframes giro{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#flor{animation:none}}
+.naipe{width:150px;height:230px;margin:8px auto;border:2px solid #f3d98b;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:52px;background:linear-gradient(160deg,#2a1d5c,#52256b);transition:transform .35s}
+.naipe small{font:15px Georgia,serif;color:#f3d98b;margin-top:12px}.naipe.gira{transform:rotateY(90deg)}
+section.on{animation:entra .35s ease}@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+nav button{font-size:11px;padding:12px 2px}
 </style></head><body>
 <h1>✦ PULSO 432 ✦</h1>
 <svg id="flor" viewBox="-100 -100 200 200" fill="none" stroke="#f3d98b" stroke-width=".8" aria-hidden="true"></svg>
@@ -40,6 +44,14 @@ nav{background:#0d0a1d}nav button{background:none}nav button.on{color:#f3d98b}
   <button class="sec" id="ics">Agregar recordatorios al calendario</button></div>
 </section>
 
+<section id="oraculos">
+ <div class="card"><div id="racha" class="mut"></div><div class="mut">Para reflexión y entretenimiento. No predice el futuro ni reemplaza consejo médico, psicológico, legal o financiero.</div></div>
+ <div class="card"><h2>Tarot: carta del día</h2><div id="carta" class="naipe">✦</div><p id="tarTxt"></p><button id="tar">Revelar mi carta</button></div>
+ <div class="card"><h2>Palabra (Biblia Reina-Valera 1909)</h2><p><i id="verso"></i></p><div class="mut" id="cita"></div><button class="sec" id="oraB">Ver el Padre Nuestro</button><p id="ora" hidden></p></div>
+ <div class="card"><h2>Cábala: sefirá del día</h2><div id="sef"></div></div>
+ <div class="card"><h2>Mitología sumeria: los Anunnaki</h2><div id="anu"></div><div class="mut">Deidades de textos mesopotámicos. La idea de que fueron extraterrestres no tiene respaldo histórico.</div></div>
+ <div class="card"><h2>Runa del día</h2><div class="big" id="runa"></div><div id="runaTxt"></div></div>
+</section>
 <section id="medir">
  <div class="card"><h2>Captura de 30 segundos</h2>
   <div class="mut">Deja el móvil quieto sobre una superficie firme.</div>
@@ -70,5 +82,5 @@ nav{background:#0d0a1d}nav button{background:none}nav button.on{color:#f3d98b}
  <div class="card"><h2>Historial</h2><div id="hist"></div><button class="sec" id="csv">Exportar CSV</button><button class="sec" id="wipe">Borrar historial</button></div>
 </section>
 
-<nav><button data-t="hoy" class="on">Hoy</button><button data-t="medir">Medir</button><button data-t="test">Prueba</button><button data-t="practicar">Practicar</button><button data-t="datos">Datos</button></nav>
+<nav><button data-t="hoy" class="on">Hoy</button><button data-t="oraculos">Oráculos</button><button data-t="medir">Medir</button><button data-t="test">Prueba</button><button data-t="practicar">Practicar</button><button data-t="datos">Datos</button></nav>
 <script src="app.js"></script></body></html>
