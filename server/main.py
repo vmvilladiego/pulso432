@@ -24,7 +24,14 @@ engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=
 md = MetaData()
 users = Table("users", md, Column("id", Integer, primary_key=True), Column("email", String(254), unique=True),
     Column("pwd", String(200)), Column("created", Float), Column("accepted", Float), Column("research", Boolean),
-    Column("sex", String(1)), Column("birth_year", Integer), Column("premium_until", Float, default=0))
+    Column("sex", String(1)), Column("birth_year", Integer), Column("premium_until", Float, default=0),
+    Column("ref_code", String(8), unique=True), Column("referred_by", Integer))
+# Referidos de un solo nivel: solo sobre pagos reales de referidos directos
+TIERS = ((50, 20), (10, 15), (1, 10))  # (referidos que han pagado, % de comisión)
+HOLD_DAYS = int(env("REF_HOLD_DAYS", "30"))
+commissions = Table("commissions", md, Column("order_ref", String(64), primary_key=True),
+    Column("referrer_id", Integer), Column("buyer_id", Integer), Column("cents", Integer),
+    Column("created", Float), Column("status", String(10)))
 sessions = Table("sessions", md, Column("token", String(64), primary_key=True),
     Column("user_id", ForeignKey("users.id", ondelete="CASCADE")), Column("expires", Float))
 records = Table("records", md, Column("id", Integer, primary_key=True),
@@ -96,6 +103,7 @@ class Register(Login):
     research: bool = False
     sex: str | None = Field(None, pattern="^[FMN]$")
     birth_year: int | None = Field(None, ge=1900, le=2015)
+    ref: str | None = Field(None, max_length=8)
 
 class Record(BaseModel):
     ts: str = Field(max_length=32, pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$")
@@ -131,7 +139,8 @@ def register(d: Register, req: Request):
     if not (d.accept and d.adult): raise HTTPException(400, "Debes ser mayor de edad y aceptar el tratamiento de datos")
     try:
         with engine.begin() as c:
-            uid = c.execute(insert(users).values(email=d.email.lower(), pwd=hash_pwd(d.password), created=time.time(),
+            boss = c.execute(select(users.c.id).where(users.c.ref_code == d.ref.lower())).scalar() if d.ref else None
+            uid = c.execute(insert(users).values(ref_code=secrets.token_hex(4), referred_by=boss,email=d.email.lower(), pwd=hash_pwd(d.password), created=time.time(),
                 accepted=time.time(), research=d.research, sex=d.sex if d.research else None,
                 birth_year=d.birth_year if d.research else None, premium_until=0)).inserted_primary_key[0]
             return new_session(c, uid)
@@ -149,11 +158,25 @@ def login(d: Login, req: Request):
             raise HTTPException(401, "Correo o contraseña incorrectos")
         return new_session(c, u["id"])
 
+def rate(n): return next((pct for least, pct in TIERS if n >= least), TIERS[-1][1])
+
+def referral(u):
+    with engine.connect() as c:
+        rows = c.execute(select(commissions).where(commissions.c.referrer_id == u["id"],
+                         commissions.c.status != "VOID")).mappings().all()
+    buyers = len({r["buyer_id"] for r in rows})
+    ready = time.time() - HOLD_DAYS * 86400
+    total = lambda f: sum(r["cents"] for r in rows if f(r)) // 100
+    return {"code": u["ref_code"], "buyers": buyers, "percent": rate(buyers),
+            "held": total(lambda r: r["status"] == "DUE" and r["created"] > ready),
+            "available": total(lambda r: r["status"] == "DUE" and r["created"] <= ready),
+            "paid": total(lambda r: r["status"] == "PAID"), "hold_days": HOLD_DAYS}
+
 @app.get("/api/me")
 def me(authorization: str | None = Header(None)):
     u = current(authorization)
     return {"id": u["id"], "email": u["email"], "premium": premium(u), "research": u["research"],
-            "until": u["premium_until"]}
+            "until": u["premium_until"], "referral": referral(u)}
 
 @app.post("/api/logout")
 def logout(authorization: str | None = Header(None)):
@@ -175,6 +198,8 @@ def erase(authorization: str | None = Header(None)):
         for t in (records, sessions, resets):
             c.execute(delete(t).where(t.c.user_id == u["id"]))
         c.execute(update(orders).where(orders.c.user_id == u["id"]).values(user_id=None))
+        c.execute(delete(commissions).where(commissions.c.referrer_id == u["id"]))
+        c.execute(update(users).where(users.c.referred_by == u["id"]).values(referred_by=None))
         c.execute(delete(users).where(users.c.id == u["id"]))
     return {"ok": True}
 
@@ -231,6 +256,19 @@ async def wompi(req: Request):
             if u:
                 start = max(time.time(), u["premium_until"] or 0)
                 c.execute(update(users).where(users.c.id == u["id"]).values(premium_until=start + PLANS[o["plan"]][1] * 86400))
+                boss = u["referred_by"]
+                if boss and c.execute(select(users.c.id).where(users.c.id == boss)).scalar():
+                    buyers = set(c.execute(select(commissions.c.buyer_id).where(commissions.c.referrer_id == boss,
+                                 commissions.c.status != "VOID")).scalars()) | {u["id"]}
+                    c.execute(insert(commissions).values(order_ref=ref, referrer_id=boss, buyer_id=u["id"],
+                              cents=cents * rate(len(buyers)) // 100, created=time.time(), status="DUE"))
+        elif o and status == "VOIDED" and o["status"] == "APPROVED":
+            c.execute(update(orders).where(orders.c.ref == ref).values(status="VOIDED"))
+            c.execute(update(commissions).where(commissions.c.order_ref == ref, commissions.c.status == "DUE").values(status="VOID"))
+            u = c.execute(select(users).where(users.c.id == o["user_id"]).with_for_update()).mappings().first()
+            if u:
+                c.execute(update(users).where(users.c.id == u["id"]).values(
+                          premium_until=max(0, (u["premium_until"] or 0) - PLANS[o["plan"]][1] * 86400)))
     return {"ok": True}
 
 class Email(BaseModel):
@@ -297,6 +335,31 @@ def research(x_admin_token: str | None = Header(None)):
     return [{"dimension": d, "valor": k, "personas": len(p),
              "calma": round(sum(sum(v) / len(v) for v in p.values()) / len(p), 2)}
             for (d, k), p in groups.items() if len(p) >= MIN_GROUP]
+
+def require_admin(token):
+    admin = env("ADMIN_TOKEN")
+    if not admin or not hmac.compare_digest((token or "").encode(), admin.encode()): raise HTTPException(401)
+
+@app.get("/api/payouts")
+def payouts(x_admin_token: str | None = Header(None)):
+    require_admin(x_admin_token)
+    ready = time.time() - HOLD_DAYS * 86400
+    with engine.connect() as c:
+        rows = c.execute(select(commissions.c.order_ref, commissions.c.cents, users.c.email)
+               .join(users, users.c.id == commissions.c.referrer_id)
+               .where(commissions.c.status == "DUE", commissions.c.created <= ready)).all()
+    return [{"order": o, "cop": v // 100, "email": e} for o, v, e in rows]
+
+class Paid(BaseModel):
+    orders: list[str] = Field(max_length=500)
+
+@app.post("/api/payouts")
+def mark_paid(d: Paid, x_admin_token: str | None = Header(None)):
+    require_admin(x_admin_token)
+    with engine.begin() as c:
+        n = c.execute(update(commissions).where(commissions.c.order_ref.in_(d.orders),
+                      commissions.c.status == "DUE").values(status="PAID")).rowcount
+    return {"marcados": n}
 
 @app.get("/")
 def home(): return FileResponse(WEB / "index.html")

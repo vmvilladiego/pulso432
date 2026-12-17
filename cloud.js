@@ -1,7 +1,9 @@
 // Cuenta y nube. Solo se activa si la app se sirve con el backend.
 (async()=>{
 let h;try{h=await (await fetch('api/health',{cache:'no-store'})).json();if(!h.ok)return}catch(e){return}
-const T=KEY+'t';let token='';try{token=localStorage.getItem(T)||''}catch(e){}
+const T=KEY+'t';
+const q=new URLSearchParams(location.search).get('ref');if(q&&/^[0-9a-f]{8}$/i.test(q))try{localStorage.setItem(KEY+'ref',q)}catch(e){}
+let ref='';try{ref=localStorage.getItem(KEY+'ref')||''}catch(e){}let token='';try{token=localStorage.getItem(T)||''}catch(e){}
 const api=async(path,body,method)=>{const r=await fetch('api/'+path,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Revisa los datos (contraseña de 10 caracteres o más)');return j};
 const sec=document.createElement('section');sec.id='cuenta';document.querySelector('nav').before(sec);
@@ -39,14 +41,19 @@ async function view(){
   $('cFg').onclick=run(async()=>{await api('forgot',{email:$('cE').value.trim()});msg('Si el correo está registrado, recibirás un código.')});
   $('cRs').onclick=run(async()=>{await api('reset',{email:$('cE').value.trim(),password:$('cP').value,code:$('cC').value});msg('Contraseña cambiada. Ya puedes ingresar.')});
   $('cIn').onclick=run(()=>enter('login',{}));
-  $('cReg').onclick=run(()=>{const b=$('birth').value;return enter('register',{accept:$('cAc').checked,adult:$('cAd').checked,research:$('cRe').checked,sex:$('cS').value||null,birth_year:b&&+b.slice(0,4)<=2015?+b.slice(0,4):null})});
+  $('cReg').onclick=run(()=>{const b=$('birth').value;return enter('register',{accept:$('cAc').checked,adult:$('cAd').checked,research:$('cRe').checked,ref:ref||null,sex:$('cS').value||null,birth_year:b&&+b.slice(0,4)<=2015?+b.slice(0,4):null})});
   return}
  sec.innerHTML=`<div class="card"><h2>Mi cuenta</h2><div id="cU"></div><p>${h.trial?'Periodo de prueba: todo abierto sin costo.':me.premium?'Premium activo.':'Plan gratis.'}</p>
   <label><input type="checkbox" id="cR2"> Aportar a estadísticas</label>
   <button id="cSy">Sincronizar historial</button><button class="sec" id="cOut">Cerrar sesión</button><button class="sec" id="cDel">Eliminar cuenta y datos</button><div class="mut" id="cSt"></div></div>
+  <div class="card"><h2>Invita y gana</h2><div id="cRf"></div><button id="cSh">Compartir mi enlace</button>
+  <div class="mut">10% de cada pago de tus referidos directos; 15% desde 10 que hayan pagado; 20% desde 50. Un solo nivel. Registrar personas sin pago no genera comisión. <a href="terminos.html" style="color:#f3d98b">Condiciones</a></div></div>
   <div class="card"><h2>Planes</h2><div class="mut">Historial en la nube y respaldo entre dispositivos. Pago único por periodo, sin renovación automática.</div>
   ${Object.entries(h.plans).map(([k,v])=>`<button data-plan="${k}" ${h.payments?'':'disabled'}>${k}: ${price(v)}</button>`).join('')}
   ${h.payments?'':'<div class="mut">Pagos aún no habilitados.</div>'}</div>`;
+ const R=me.referral,link=new URL('index.html?ref='+R.code,location.href).href;
+ $('cRf').textContent=`Tu código: ${R.code}. Referidos que pagaron: ${R.buyers} (${R.percent}%). Disponible: ${price(R.available)}. En espera (${R.hold_days} días): ${price(R.held)}. Pagado: ${price(R.paid)}.`;
+ $('cSh').onclick=run(async()=>{if(navigator.share)await navigator.share({title:'Pulso 432',url:link}).catch(()=>{});else{await navigator.clipboard.writeText(link);msg('Enlace copiado')}});
  $('cU').textContent=me.email;$('cR2').checked=me.research;
  $('cR2').onchange=run(()=>api('consent',{research:$('cR2').checked},'PUT'));
  $('cSy').onclick=run(async()=>{await sync(me);msg('Sincronizado')});

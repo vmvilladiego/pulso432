@@ -16,3 +16,5 @@ Nginx: usar `server/nginx.conf.example`. Copias diarias en `server/backups/` (14
 
 Pendiente antes de vender: verificación de correo, SMTP configurado, prueba de restauración y revisión legal de
 `privacidad.html` y `terminos.html`. Las versiones de dependencias conviene fijarlas tras la primera compilación.
+
+Referidos: `GET /api/payouts` (con `X-Admin-Token`) lista comisiones disponibles; se pagan por fuera y se marcan con `POST /api/payouts` `{"orders":[...]}`.
