@@ -221,3 +221,30 @@ card.querySelector('button').onclick=()=>{const hoy=ymd(new Date()),b=$('birth')
  const semilla=[hoy,b,signo,dayNum(),camino,fase,carta].join('|');out.textContent='';
  for(const n of[2,3,4]){const p=document.createElement('div');p.className='big';p.textContent=String(hash(semilla+n)%10**n).padStart(n,'0');out.append(p)}
  const f=document.createElement('p');f.textContent=`Ingredientes: fecha, día ${dayNum()}, camino ${camino}, ${signo}, luna ${lunas[fase]} y arcano ${carta}.`;out.append(f)}})();
+
+// Palabra del día según el número (correspondencia propia de la app). Texto: Reina-Valera 1909.
+(()=>{const B={
+1:['Josué 1:9','Mira que te mando que te esfuerces y seas valiente: no temas ni desmayes, porque Jehová tu Dios será contigo en donde quiera que fueres.',27,'Dame valor para comenzar y humildad para aprender.'],
+2:['Salmos 133:1','¡Mirad cuán bueno y cuán delicioso es habitar los hermanos igualmente en uno!',133,'Ayúdame a escuchar y a buscar la paz.'],
+3:['Salmos 150:6','Todo lo que respira alabe á JAH. Aleluya.',150,'Que mis palabras hoy animen y agradezcan.'],
+4:['Salmos 127:1','Si Jehová no edificare la casa, en vano trabajan los que la edifican.',127,'Bendice mi trabajo y dame constancia.'],
+5:['Salmos 121:8','Jehová guardará tu salida y tu entrada, desde ahora y para siempre.',121,'Acompáñame en los cambios y dame serenidad.'],
+6:['1 Corintios 13:4','La caridad es sufrida, es benigna; la caridad no tiene envidia.',128,'Enséñame a cuidar con paciencia a los míos.'],
+7:['Salmos 46:10','Estad quietos, y conoced que yo soy Dios.',46,'Aquieta mi mente y dame entendimiento.'],
+8:['Proverbios 16:3','Encomienda á Jehová tus obras, y tus pensamientos serán afirmados.',112,'Que administre con justicia y generosidad.'],
+9:['Salmos 30:5','Por la tarde durará el lloro, y á la mañana vendrá la alegría.',30,'Ayúdame a soltar lo que terminó y a esperar con confianza.'],
+11:['Salmos 119:105','Lámpara es á mis pies tu palabra, y lumbrera á mi camino.',119,'Ilumina mi discernimiento.'],
+22:['Salmos 90:17','Y ordena en nosotros la obra de nuestras manos.',90,'Que lo que construya sirva a otros.'],
+33:['Salmos 100:2','Servid á Jehová con alegría.',100,'Dame un corazón dispuesto a servir.']};
+const S23='Jehová es mi pastor; nada me faltará. En lugares de delicados pastos me hará yacer: junto á aguas de reposo me pastoreará. Confortará mi alma; guiárame por sendas de justicia por amor de su nombre. Aunque ande en valle de sombra de muerte, no temeré mal alguno; porque tú estarás conmigo: tu vara y tu cayado me infundirán aliento. Aderezarás mesa delante de mí, en presencia de mis angustiadores: ungiste mi cabeza con aceite: mi copa está rebosando. Ciertamente el bien y la misericordia me seguirán todos los días de mi vida: y en la casa de Jehová moraré por largos días.';
+const card=[...document.querySelectorAll('#oraculos .card')].find(c=>c.querySelector('h2')?.textContent.startsWith('Palabra'));
+const extra=document.createElement('div');card.append(extra);
+function render(){const n=personalNum()??dayNum(),[cita,texto,salmo,pide]=B[n],noche=new Date().getHours()>=19||new Date().getHours()<5;
+ $('verso').textContent=texto;$('cita').textContent=`${cita} · vibración ${n} · Salmo sugerido para leer: ${salmo}`;
+ extra.innerHTML='';const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;extra.append(e);return e};
+ add('p',`Oración del día: Señor, ${pide[0].toLowerCase()+pide.slice(1)} Amén.`);
+ if(noche)add('p','Para dormir: «En paz me acostaré, y asimismo dormiré; porque solo tú, Jehová, me harás estar confiado.» (Salmos 4:8)');
+ const s=add('p',S23+' (Salmo 23)');s.hidden=true;const b=add('button','Leer el Salmo 23');b.className='sec';b.onclick=()=>s.hidden=!s.hidden;
+ if(window.speechSynthesis){const o=add('button','🔊 Escuchar');o.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return}
+   const u=new SpeechSynthesisUtterance([texto,pide,s.hidden?'':S23].join(' ').replace(/á/g,'a'));u.lang='es-CO';u.rate=.85;speechSynthesis.speak(u)}}}
+$('birth').addEventListener('change',render);render()})();
