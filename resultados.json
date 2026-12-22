@@ -1,4 +1,7 @@
 [
+ {"pais": "US", "juego": "Powerball", "fecha": "2026-12-21", "nums": [3, 6, 10, 28, 52], "sb": 8},
+ {"pais": "CO", "juego": "Revancha", "nums": [16, 23, 25, 26, 27], "sb": 12, "fecha": "2026-12-21"},
+ {"pais": "CO", "juego": "Baloto", "nums": [6, 10, 13, 26, 39], "sb": 6, "fecha": "2026-12-21"},
  {"pais": "US", "juego": "Powerball", "fecha": "2026-12-19", "nums": [6, 50, 54, 58, 66], "sb": 25},
  {"pais": "CO", "juego": "Revancha", "nums": [3, 5, 14, 30, 37], "sb": 11, "fecha": "2026-12-19"},
  {"pais": "CO", "juego": "Baloto", "nums": [12, 16, 18, 21, 29], "sb": 14, "fecha": "2026-12-19"},
