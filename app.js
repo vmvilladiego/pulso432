@@ -203,7 +203,7 @@ function apply(){const p=get();$('pNom').value=p.nom||'';$('pSexo').value=p.sexo
  $('lectura').textContent=l.length?l.join(' '):'Completa tu perfil y tu fecha de nacimiento para verla.'}
 $('pSave').onclick=()=>{if(!$('pOk').checked){$('pSt').textContent='Marca la autorización para guardar.';return}
  try{localStorage.setItem(K,JSON.stringify({nom:$('pNom').value.trim(),sexo:$('pSexo').value,fe:$('pFe').value,int:[...document.querySelectorAll('.pInt:checked')].map(c=>c.value),pais:$('pPais').value,sin:$('pSin').checked,ok:true}));localStorage.setItem(KEY+'b',$('birth').value);$('pSt').textContent='Guardado';apply();document.dispatchEvent(new Event('perfil'))}catch(e){$('pSt').textContent='No se pudo guardar'}};
-$('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b');localStorage.removeItem(KEY+'j');localStorage.removeItem(KEY+'m')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();document.dispatchEvent(new Event('perfil'));$('pSt').textContent='Perfil borrado'};
+$('pDel').onclick=()=>{try{localStorage.removeItem(K);localStorage.removeItem(KEY+'b');localStorage.removeItem(KEY+'j');localStorage.removeItem(KEY+'m');localStorage.removeItem(KEY+'cc')}catch(e){}$('birth').value='';$('pers').textContent='';renderReg();apply();document.dispatchEvent(new Event('perfil'));$('pSt').textContent='Perfil borrado'};
 $('birth').addEventListener('change',apply);apply()})();
 
 // Compartir: tarjeta del día sin datos personales
