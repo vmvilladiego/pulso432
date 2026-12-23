@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: "17 5 * * *"   # 00:17 Colombia
     - cron: "17 13 * * *"  # reintento 08:17
+    - cron: "17 20 * * *"  # 15:17
+    - cron: "47 3 * * *"   # 22:47
 permissions:
   contents: write
 jobs:
@@ -17,10 +19,11 @@ jobs:
         id: run
         continue-on-error: true
       - run: |
-          git diff --quiet resultados.json && exit 0
+          git add resultados.json chances.json
+          git diff --cached --quiet && exit 0
           git config user.name "pulso432-bot"
           git config user.email "actions@users.noreply.github.com"
-          git commit -qm "Actualiza resultados de sorteos" resultados.json
+          git commit -qm "Actualiza resultados de sorteos"
           git push
       - if: steps.run.outcome == 'failure'
         run: exit 1

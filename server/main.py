@@ -17,7 +17,7 @@ TRIAL_OPEN = env("TRIAL_OPEN", "true").lower() == "true"
 PLANS = {"mensual": (int(env("PRICE_MONTHLY_CENTS", "1490000")), 30),
          "anual": (int(env("PRICE_YEARLY_CENTS", "11990000")), 365)}
 WEB = Path(env("WEB_DIR", str(Path(__file__).resolve().parent.parent)))
-PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "noche.js", "suerte.js", "control.js", "resultados.json", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
+PUBLIC = {"index.html", "app.js", "cloud.js", "sw.js", "mano.js", "noche.js", "suerte.js", "control.js", "resultados.json", "chances.json", "manifest.json", "icon.png", "privacidad.html", "tendencias.html", "tendencias.js", "terminos.html", "inicio.html"}
 MIN_GROUP = 10
 
 engine = create_engine(env("DATABASE_URL", "sqlite:///pulso.db"), pool_pre_ping=True)
