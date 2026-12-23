@@ -1,4 +1,5 @@
 [
+ {"pais": "US", "juego": "Mega Millions", "fecha": "2026-12-22", "nums": [13, 17, 20, 32, 50], "sb": 20},
  {"pais": "US", "juego": "Powerball", "fecha": "2026-12-21", "nums": [3, 6, 10, 28, 52], "sb": 8},
  {"pais": "CO", "juego": "Revancha", "nums": [16, 23, 25, 26, 27], "sb": 12, "fecha": "2026-12-21"},
  {"pais": "CO", "juego": "Baloto", "nums": [6, 10, 13, 26, 39], "sb": 6, "fecha": "2026-12-21"},
