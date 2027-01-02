@@ -1,4 +1,10 @@
 [
+ {"pais": "CO", "juego": "Samán", "numero": "0793", "fecha": "2027-01-02"},
+ {"pais": "CO", "juego": "Paisita 1", "numero": "6336", "fecha": "2027-01-02"},
+ {"pais": "CO", "juego": "La Fantástica Día", "numero": "7505", "fecha": "2027-01-02"},
+ {"pais": "CO", "juego": "Dorado Día", "numero": "8166", "fecha": "2027-01-02"},
+ {"pais": "CO", "juego": "Chontico Día", "numero": "5456", "fecha": "2027-01-02"},
+ {"pais": "CO", "juego": "Cafeterito Tarde", "numero": "1608", "fecha": "2027-01-02"},
  {"pais": "CO", "juego": "Samán", "numero": "5550", "fecha": "2027-01-01"},
  {"pais": "CO", "juego": "Play Four Noche", "numero": "5010", "fecha": "2027-01-01"},
  {"pais": "CO", "juego": "Play Four Día", "numero": "3886", "fecha": "2027-01-01"},
